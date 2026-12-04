@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ApexLine local data, DB dumps, and environment overrides
+.env.*
+!.env.example
+data/raw/
+data/processed/
+*.db
+*.sqlite
+*.sqlite3
+logs/
