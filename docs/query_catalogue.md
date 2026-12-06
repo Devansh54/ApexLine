@@ -43,8 +43,11 @@ Results can be exported to CSV using `src/analytics/report_generator.py`.
 ## Validation Status
 
 - All 26 queries passed PostgreSQL EXPLAIN syntax validation.
-- All 26 queries executed through the Python report generator.
-- Actual result validation is pending the 2025 F1 dataset load.
+- All 26 queries executed successfully against the loaded 2025 F1 dataset through the Python report generator.
+- All 26 query result CSV files were generated.
+- P3 analytics unit and integration tests passed.
+- Full project regression suite: 65 passed, 0 failed (10.83 seconds).
+- PostgreSQL integration tests, including the P2 full-load and idempotent rerun test, passed.
 
 ## P4 UI Data Contracts Delivered in P3
 

@@ -37,7 +37,7 @@ Every AI coding agent (or developer) cloning or opening **ApexLine** MUST follow
 | **P0** | Devansh | Planning and technical baseline | `G0` | **COMPLETED** | Approved baseline (`docs/reconciliation_and_baseline.md`, `docs/task_dependency_map.md`), `.env.example`, `requirements.txt`, `pytest.ini`. |
 | **P1** | Devansh | API integration and raw data extraction | `G1` | **COMPLETED** | OpenF1 2025 client, discovery manifest, atomic raw storage, and reconciliation (`120/120` race endpoints captured, idempotent cache verified). |
 | **P2** | Devansh | Transformation, validation and PostgreSQL | `G2` | **COMPLETED – G2 APPROVED** | PostgreSQL 16 (`docker-compose.yml`), `sql/schema.sql`, Pandas ETL, integrity checks, full 2025 dataset loaded (`25 passed` tests). Gate `G2` approved. |
-| **P3** | Mansi | SQL analytics | `G3` | **READY TO START – MANSI** | Read `docs/team_execution/P3_MANSI_SQL_ANALYTICS.md` before starting. |
+| \*\*P3\*\* | Mansi | SQL analytics | `G3` | \*\*READY FOR REVIEW\*\* | 26 SQL queries executed against 2025 data; 5 analytics views; 14 Python data contracts; full regression suite: 65 passed, 0 failed. Formal handover report pending; G3 approval required from Devansh. |
 | **P4** | Nilakshi | Streamlit application | `G4` | **BLOCKED – WAITING FOR G3** | Cannot start until P3 passes `G3` and `P4_NILAKSHI_STREAMLIT_APPLICATION.md` is finalized. |
 | **P5** | Harsh | Final integration, testing and deployment | `G5` | **BLOCKED – WAITING FOR G4** | Cannot start until P4 passes `G4` and `P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md` is finalized. |
 
