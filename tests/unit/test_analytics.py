@@ -1,87 +1,69 @@
-﻿import pytest
+﻿"""Offline unit tests for P3 SQL analytics registry, query parsing, and input validation."""
 
-from src.analytics.query_runner import list_queries, run_query
+from __future__ import annotations
 
-
-def test_all_26_queries_are_registered():
-    queries = list_queries()
-
-    assert len(queries) == 26
-
-
-def test_query_numbers_are_sequential():
-    queries = list_queries()
-
-    numbers = [number for number, title in queries]
-
-    assert numbers == list(range(1, 27))
-
-
-def test_all_query_titles_are_present():
-    queries = list_queries()
-
-    titles = [title for number, title in queries]
-
-    assert "Grand Prix Calendar" in titles
-    assert "Grand Prix Winners" in titles
-    assert "Fastest Stationary Pit Stops" in titles
-    assert "Wet vs Dry Race Pit Stop Comparison" in titles
-
-
-@pytest.mark.parametrize("query_number", [0, 27, -1])
-def test_invalid_query_number_is_rejected(query_number):
-    with pytest.raises(ValueError):
-        run_query(query_number)
-
-
-def test_query_titles_are_not_empty():
-    queries = list_queries()
-
-    assert all(title.strip() for number, title in queries)
-import pandas as pd
+from pathlib import Path
+import pytest
 
 from src.analytics.contracts import (
-    get_season_summary,
-    get_season_winners,
-    get_race_selector,
-    get_race_classification,
-    get_race_pit_stops,
-    get_race_weather,
-    get_race_tyre_stints,
-    get_driver_selector,
-    get_driver_kpis,
-    get_driver_race_history,
-    get_team_comparison,
     get_fastest_stationary_stops,
     get_longest_valid_stints,
     get_pit_stops_per_race,
 )
+from src.analytics.query_runner import get_query_sql, list_queries, run_query
 
 
-def test_season_dashboard_contracts():
-    assert isinstance(get_season_summary(), pd.DataFrame)
-    assert isinstance(get_season_winners(), pd.DataFrame)
+def test_all_26_queries_are_registered() -> None:
+    queries = list_queries()
+    assert len(queries) == 26
+    assert [number for number, _ in queries] == list(range(1, 27))
+    assert all(title.strip() for _, title in queries)
 
 
-def test_race_explorer_contracts():
-    assert isinstance(get_race_selector(), pd.DataFrame)
-    assert isinstance(get_race_classification(-1), pd.DataFrame)
-    assert isinstance(get_race_pit_stops(-1), pd.DataFrame)
-    assert isinstance(get_race_weather(-1), pd.DataFrame)
-    assert isinstance(get_race_tyre_stints(-1), pd.DataFrame)
+def test_expected_query_topics_present() -> None:
+    titles = dict(list_queries())
+    assert "Calendar" in titles[1]
+    assert "Sprint" in titles[3]
+    assert "Sessions" in titles[4]
+    assert "DNF" in titles[11]
+    assert "More Than One Team" in titles[12]
+    assert "Average Finishing Position" in titles[13]
+    assert "Driver Race History" in titles[14]
+    assert "Fastest Stationary Pit Stops" in titles[16]
+    assert "Most Used Tyre Compound" in titles[19]
+    assert "Strategy Comparison" in titles[21]
+    assert "Hottest Races" in titles[23]
+    assert "Wet Races" in titles[24]
+    assert "Temperature Band" in titles[26]
 
 
-def test_driver_profile_contracts():
-    assert isinstance(get_driver_selector(), pd.DataFrame)
-    assert isinstance(get_driver_kpis(4), pd.DataFrame)
-    assert isinstance(get_driver_race_history(4), pd.DataFrame)
+@pytest.mark.parametrize("query_number", [0, 27, -1, True])
+def test_invalid_query_number_is_rejected(query_number: int) -> None:
+    with pytest.raises(ValueError):
+        run_query(query_number)
 
 
-def test_team_comparison_contract():
-    assert isinstance(get_team_comparison(), pd.DataFrame)
+def test_parameterized_queries_use_bound_parameters() -> None:
+    q04_sql = get_query_sql(4)
+    q14_sql = get_query_sql(14)
+    assert ":meeting_name" in q04_sql
+    assert ":driver_number" in q14_sql
 
 
-def test_pit_wall_leaderboard_contracts():
-    assert isinstance(get_fastest_stationary_stops(), pd.DataFrame)
-    assert isinstance(get_longest_valid_stints(), pd.DataFrame)
-    assert isinstance(get_pit_stops_per_race(), pd.DataFrame)
+@pytest.mark.parametrize("bad_limit", [0, -5, True])
+def test_contract_limit_validation_rejects_non_positive(bad_limit: int) -> None:
+    with pytest.raises(ValueError, match="positive integer"):
+        get_fastest_stationary_stops(limit=bad_limit)
+    with pytest.raises(ValueError, match="positive integer"):
+        get_longest_valid_stints(limit=bad_limit)
+    with pytest.raises(ValueError, match="positive integer"):
+        get_pit_stops_per_race(limit=bad_limit)
+
+
+def test_report_generator_import_does_not_create_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    import importlib
+    import src.analytics.report_generator as rg
+
+    importlib.reload(rg)
+    assert not (tmp_path / "data" / "analytics").exists()

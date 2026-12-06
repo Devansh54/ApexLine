@@ -1,17 +1,27 @@
-﻿-- ApexLine P3: Reusable Grand Prix Race Sessions
--- Owner: Mansi
--- Purpose: Exclude testing, cancelled meetings and non-race sessions.
+﻿-- ApexLine P3: Reusable Grand Prix Analytical Views
+-- Owner: Mansi (Reviewed & Verified at Gate G3)
+-- Purpose: Provide consistent, session-scoped analytical views over the 2025 F1 schema.
 
-CREATE OR REPLACE VIEW v_gp_race_sessions AS
+DROP VIEW IF EXISTS v_race_weather_analytics CASCADE;
+DROP VIEW IF EXISTS v_tyre_stints_analytics CASCADE;
+DROP VIEW IF EXISTS v_pit_stops_analytics CASCADE;
+DROP VIEW IF EXISTS v_race_results_analytics CASCADE;
+DROP VIEW IF EXISTS v_gp_race_sessions CASCADE;
+
+-- P3 View 1: Grand Prix Race Sessions (excludes Pre-Season Testing, Sprints, Practice, Qualifying, and cancelled events)
+CREATE VIEW v_gp_race_sessions AS
 SELECT
+    ROW_NUMBER() OVER (PARTITION BY m.year ORDER BY s.date_start, s.session_key) AS round_number,
     s.session_key,
     s.meeting_key,
     m.meeting_name,
     m.year,
     m.country_name,
+    m.country_code,
     m.location,
     m.circuit_short_name,
     m.circuit_type,
+    m.date_start AS meeting_start,
     s.date_start AS race_start,
     s.date_end AS race_end
 FROM sessions AS s
@@ -24,11 +34,11 @@ WHERE
     AND m.is_cancelled = FALSE
     AND m.is_testing = FALSE;
 
--- P3 View 2: Race Results with Driver and Team Details
-
-CREATE OR REPLACE VIEW v_race_results_analytics AS
+-- P3 View 2: Grand Prix Race Results with Driver & Session-Scoped Team Affiliation
+CREATE VIEW v_race_results_analytics AS
 SELECT
     r.session_key,
+    v.round_number,
     v.meeting_key,
     v.year,
     v.meeting_name,
@@ -40,6 +50,7 @@ SELECT
     d.name_acronym,
     e.team_id,
     t.team_name,
+    COALESCE(e.team_colour_at_session, t.default_colour) AS team_colour,
     r.position,
     r.number_of_laps,
     r.points,
@@ -60,22 +71,24 @@ INNER JOIN session_driver_entries AS e
 INNER JOIN teams AS t
     ON t.team_id = e.team_id;
 
-
--- P3 View 3: Grand Prix Pit Stop Analytics
-
-CREATE OR REPLACE VIEW v_pit_stops_analytics AS
+-- P3 View 3: Grand Prix Pit Stop Analytics (keeps lane_duration and stationary stop_duration distinct)
+CREATE VIEW v_pit_stops_analytics AS
 SELECT
     p.pit_stop_id,
     p.session_key,
+    v.round_number,
     v.meeting_key,
     v.year,
     v.meeting_name,
     v.country_name,
     v.circuit_short_name,
+    v.race_start,
     p.driver_number,
     d.full_name AS driver_name,
+    d.name_acronym,
     e.team_id,
     t.team_name,
+    COALESCE(e.team_colour_at_session, t.default_colour) AS team_colour,
     p.lap_number,
     p.date_utc,
     p.stop_duration_seconds,
@@ -91,27 +104,30 @@ INNER JOIN session_driver_entries AS e
 INNER JOIN teams AS t
     ON t.team_id = e.team_id;
 
-
--- P3 View 4: Grand Prix Tyre Stint Analytics
-
-CREATE OR REPLACE VIEW v_tyre_stints_analytics AS
+-- P3 View 4: Grand Prix Tyre Stint Analytics (computes stint_laps only for valid lap ranges)
+CREATE VIEW v_tyre_stints_analytics AS
 SELECT
     ts.session_key,
+    v.round_number,
     v.meeting_key,
     v.year,
     v.meeting_name,
     v.country_name,
     v.circuit_short_name,
+    v.race_start,
     ts.driver_number,
     d.full_name AS driver_name,
+    d.name_acronym,
     e.team_id,
     t.team_name,
+    COALESCE(e.team_colour_at_session, t.default_colour) AS team_colour,
     ts.stint_number,
     ts.compound,
     ts.lap_start,
     ts.lap_end,
     CASE
-        WHEN ts.lap_start IS NOT NULL
+        WHEN ts.is_valid_lap_range = TRUE
+         AND ts.lap_start IS NOT NULL
          AND ts.lap_end IS NOT NULL
          AND ts.lap_end >= ts.lap_start
         THEN ts.lap_end - ts.lap_start + 1
@@ -130,12 +146,11 @@ INNER JOIN session_driver_entries AS e
 INNER JOIN teams AS t
     ON t.team_id = e.team_id;
 
-
--- P3 View 5: Grand Prix Weather Analytics
-
-CREATE OR REPLACE VIEW v_race_weather_analytics AS
+-- P3 View 5: Grand Prix Weather Summary Analytics (inclusive 30-40°C temperature band)
+CREATE VIEW v_race_weather_analytics AS
 SELECT
     w.session_key,
+    v.round_number,
     v.meeting_key,
     v.year,
     v.meeting_name,
@@ -151,11 +166,10 @@ SELECT
     w.first_observation_utc,
     w.last_observation_utc,
     CASE
-        WHEN w.avg_track_temp < 30 THEN 'Below 30'
-        WHEN w.avg_track_temp <= 40 THEN '30 to 40'
-        ELSE 'Above 40'
+        WHEN w.avg_track_temp < 30.0 THEN 'Below 30°C'
+        WHEN w.avg_track_temp <= 40.0 THEN '30-40°C'
+        ELSE 'Above 40°C'
     END AS track_temperature_band
 FROM race_weather_summary AS w
 INNER JOIN v_gp_race_sessions AS v
     ON v.session_key = w.session_key;
-

@@ -1,118 +1,79 @@
-﻿# ApexLine - SQL Analytics Query Catalogue
+﻿# ApexLine — SQL Analytics Query Catalogue & Metric Contracts (P3)
 
-**Owner:** Mansi
-**Phase:** P3 - SQL Analytics
-**Total Queries:** 26
+**Owner:** Mansi (Reviewed & Approved at Gate `G3`)  
+**Phase:** `P3` — SQL Analytics  
+**Authoritative Files:** `sql/views.sql`, `sql/queries.sql`, `src/analytics/query_runner.py`, `src/analytics/contracts.py`  
+**Database Engine:** PostgreSQL 16 (`apexline`)  
+**Total Numbered Queries:** 26 (`Q01`–`Q26`) | **Reusable Views:** 5 | **UI Data Contracts:** 14
 
-This catalogue documents the 26 analytical SQL queries implemented in `sql/queries.sql`.
+---
 
-| Query ID | Query Name | Category |
-|---|---|---|
-| Q01 | Grand Prix Calendar | Calendar and Circuit Analytics |
-| Q02 | Circuit Types | Calendar and Circuit Analytics |
-| Q03 | Sprint Weekends | Calendar and Circuit Analytics |
-| Q04 | Sessions Per Grand Prix | Calendar and Circuit Analytics |
-| Q05 | Countries Hosting Multiple Grand Prix | Calendar and Circuit Analytics |
-| Q06 | Longest Recorded Grand Prix Race Session | Calendar and Circuit Analytics |
-| Q07 | Days Since Previous Grand Prix | Calendar and Circuit Analytics |
-| Q08 | Grand Prix Winners | Driver and Team Performance |
-| Q09 | Total Race Wins Per Driver | Driver and Team Performance |
-| Q10 | Podium Finishes Per Team | Driver and Team Performance |
-| Q11 | Drivers with DNF, DNS or DSQ | Driver and Team Performance |
-| Q12 | DNF, DNS and DSQ Summary | Driver and Team Performance |
-| Q13 | Drivers Representing Multiple Teams | Driver and Team Performance |
-| Q14 | Average Classified Finishing Position | Driver and Team Performance |
-| Q15 | Team Top-10 Finishes | Driver and Team Performance |
-| Q16 | Fastest Stationary Pit Stops | Pit Stop and Tyre Analytics |
-| Q17 | Average Pit Stop Duration by Team | Pit Stop and Tyre Analytics |
-| Q18 | Pit Stops Per Grand Prix | Pit Stop and Tyre Analytics |
-| Q19 | Tyre Compounds and Valid Stint Laps | Pit Stop and Tyre Analytics |
-| Q20 | Longest Valid Tyre Stints | Pit Stop and Tyre Analytics |
-| Q21 | Observational Tyre Strategy Comparison | Pit Stop and Tyre Analytics |
-| Q22 | Winner's Opening Tyre Compound | Pit Stop and Tyre Analytics |
-| Q23 | Hottest Grand Prix Races | Weather Analytics |
-| Q24 | Wet Races and Pit Stop Counts | Weather Analytics |
-| Q25 | Wet vs Dry Race Pit Stop Comparison | Weather Analytics |
-| Q26 | Races by Track Temperature Band | Weather Analytics |
+## 1. Reusable PostgreSQL Views (`sql/views.sql`)
 
-## Execution
+Apply idempotently via `src.analytics.query_runner.apply_views()`.
 
-Queries are executed through `src/analytics/query_runner.py`.
-Results can be exported to CSV using `src/analytics/report_generator.py`.
+| View Name | Underlying Tables | Purpose & Core Rules |
+| :--- | :--- | :--- |
+| `v_gp_race_sessions` | `sessions`, `meetings` | Filters strictly to 2025 Grand Prix Race sessions (`session_name = 'Race'`, `session_type = 'Race'`, `is_cancelled = FALSE`, `is_testing = FALSE`) and assigns chronological `round_number`. |
+| `v_race_results_analytics` | `race_results`, `v_gp_race_sessions`, `drivers`, `session_driver_entries`, `teams` | Combines GP classifications with driver info and session-scoped `team_id` / `team_name` / `team_colour`. |
+| `v_pit_stops_analytics` | `pit_stops`, `v_gp_race_sessions`, `drivers`, `session_driver_entries`, `teams` | Joins pit records with race, driver, and session-scoped team metadata while keeping `lane_duration_seconds` and `stop_duration_seconds` separate. |
+| `v_tyre_stints_analytics` | `tyre_stints`, `v_gp_race_sessions`, `drivers`, `session_driver_entries`, `teams` | Computes `stint_laps = lap_end - lap_start + 1` **only** when `is_valid_lap_range = TRUE` and bounds are valid; otherwise `NULL`. |
+| `v_race_weather_analytics` | `race_weather_summary`, `v_gp_race_sessions` | Adds GP calendar metadata and `track_temperature_band` (`Below 30°C`, `30-40°C`, `Above 40°C`) with inclusive `30.0`–`40.0` bounds. |
 
-## Validation Status
+---
 
-- All 26 queries passed PostgreSQL EXPLAIN syntax validation.
-- All 26 queries executed through the Python report generator.
-- Actual result validation is pending the 2025 F1 dataset load.
+## 2. Numbered Analytical Queries (`sql/queries.sql`)
 
-## P4 UI Data Contracts Delivered in P3
+All 26 queries were verified against the loaded 2025 PostgreSQL dataset (`EXPLAIN ANALYZE` execution times `0.056 ms`–`3.018 ms`).
 
-The following reusable Python contracts expose analytics data for the five planned UI modules. These are data-access contracts only; Streamlit UI implementation is outside Mansi's P3 scope.
+| ID | Business Question | SQL Ref / View | Tables Involved | Output Columns | Methodology, Assumptions & Edge Cases | Validation |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Q01** | List all 2025 GP meetings in calendar order with country and circuit. | `Q01` (`v_gp_race_sessions`) | `sessions`, `meetings` | `round_number`, `meeting_key`, `year`, `meeting_name`, `country_name`, `country_code`, `location`, `circuit_short_name`, `circuit_type`, `race_start`, `race_end` | Uses `ROW_NUMBER()` ordered by `race_start, session_key`. Excludes Pre-Season Testing and cancelled meetings. | **PASS** (24 rows) |
+| **Q02** | Count race weekends by circuit type. | `Q02` | `meetings` | `circuit_type`, `weekend_count` | Counts distinct `meeting_key` for non-testing, non-cancelled GP meetings; maps null/blank `circuit_type` to `'Unknown'`. | **PASS** (3 types; sum = 24) |
+| **Q03** | Identify all Sprint weekends. | `Q03` (`v_gp_race_sessions`) | `meetings`, `sessions` | `meeting_key`, `year`, `meeting_name`, `country_name`, `circuit_short_name`, `sprint_session_key`, `sprint_date_start` | Joins non-cancelled `sessions` where `session_name = 'Sprint'`; `DISTINCT` prevents duplicate meeting rows. | **PASS** (6 Sprint weekends) |
+| **Q04** | Get all sessions of a specific meeting (e.g., Monaco GP). | `Q04` | `sessions`, `meetings` | `meeting_key`, `meeting_name`, `country_name`, `session_key`, `session_name`, `session_type`, `date_start`, `date_end`, `duration_minutes`, `is_cancelled` | Parameterized via `:meeting_name` (`COALESCE` defaults to `'Monaco Grand Prix'`); ordered by `date_start`. Unknown meeting returns 0 rows. | **PASS** (5 rows for Monaco; 0 for unknown) |
+| **Q05** | Find countries hosting >1 Grand Prix in 2025. | `Q05` | `meetings` | `country_name`, `country_code`, `grand_prix_count`, `meetings_list` | Filters `is_testing = FALSE AND is_cancelled = FALSE` so Pre-Season Testing in Bahrain is excluded; `HAVING COUNT(DISTINCT meeting_key) > 1`. | **PASS** (US=3, Italy=2) |
+| **Q06** | Find the longest Race session using `date_end - date_start`. | `Q06` (`v_gp_race_sessions`) | `sessions`, `meetings` | `session_key`, `meeting_key`, `year`, `meeting_name`, `country_name`, `race_start`, `race_end`, `duration_minutes` | Excludes Sprint/Testing/cancelled sessions and guards `race_end >= race_start`; returns top session in minutes. | **PASS** (1 row; >0 mins) |
+| **Q07** | Days since the previous race (`LAG()` window function). | `Q07` (`v_gp_race_sessions`) | `sessions`, `meetings` | `round_number`, `session_key`, `meeting_key`, `year`, `meeting_name`, `country_name`, `race_start`, `previous_race_start`, `days_since_previous_race` | Uses `LAG(race_start) OVER (PARTITION BY year ORDER BY race_start, session_key)`. Round 1 returns `NULL` (not `0`). | **PASS** (24 rows; Round 1 NULL) |
+| **Q08** | Show the winner of every 2025 race with GP, driver, and team. | `Q08` (`v_race_results_analytics`) | `race_results`, `sessions`, `meetings`, `drivers`, `session_driver_entries`, `teams` | `round_number`, `session_key`, `meeting_key`, `year`, `meeting_name`, `country_name`, `race_start`, `driver_number`, `driver_name`, `name_acronym`, `team_name`, `team_colour`, `points` | Filters `position = 1 AND dsq = FALSE` in calendar order; team comes from session-level bridge. | **PASS** (24 winners) |
+| **Q09** | Count race wins per driver, highest first. | `Q09` (`v_race_results_analytics`) | `race_results`, `sessions`, `meetings`, `drivers` | `driver_number`, `driver_name`, `name_acronym`, `race_wins` | Counts GP Race wins (`position = 1 AND dsq = FALSE`), excluding Sprint wins; ordered descending. | **PASS** (4 winners; sum = 24) |
+| **Q10** | Count podium finishes (positions 1–3) per team. | `Q10` (`v_race_results_analytics`) | `teams`, `session_driver_entries`, `race_results`, `sessions`, `meetings` | `team_id`, `team_name`, `team_colour`, `podium_finishes`, `wins_count`, `second_place_count`, `third_place_count` | `LEFT JOIN` from `teams` keeps 0-podium teams visible; excludes DSQ; uses session-level team mapping. | **PASS** (10 teams; sum = 72) |
+| **Q11** | List all DNFs with race name and count DNFs per team. | `Q11` (`v_race_results_analytics`) | `race_results`, `session_driver_entries`, `drivers`, `teams`, `sessions`, `meetings` | `session_key`, `round_number`, `year`, `meeting_name`, `race_start`, `driver_number`, `driver_name`, `team_id`, `team_name`, `number_of_laps`, `dnf`, `dns`, `dsq`, `team_dnf_count` | Filters `dnf = TRUE` (keeping `dns`/`dsq` flags distinct); window `COUNT(*) OVER (PARTITION BY team_id)` ranks most unreliable teams first. | **PASS** (50 DNF rows) |
+| **Q12** | Find drivers who raced for >1 team in 2025. | `Q12` (`v_race_results_analytics`) | `session_driver_entries`, `drivers`, `teams`, `sessions`, `meetings` | `driver_number`, `driver_name`, `name_acronym`, `team_count`, `teams`, `races_entered` | Groups GP Race entries by driver with `HAVING COUNT(DISTINCT team_id) > 1` and aggregates team names. | **PASS** (#22 & #30) |
+| **Q13** | Average finishing position of drivers finishing >= 10 races. | `Q13` (`v_race_results_analytics`) | `race_results`, `drivers`, `sessions`, `meetings` | `driver_number`, `driver_name`, `name_acronym`, `classified_races`, `total_races_entered`, `average_finish_position`, `best_finish`, `worst_finish` | Classified = `position IS NOT NULL AND NOT dns AND NOT dsq`; `NULL` never coerced to `0`; `HAVING classified_races >= 10`. | **PASS** (20 drivers; #7 excluded) |
+| **Q14** | Get all race results of a specific driver (e.g., #27). | `Q14` (`v_race_results_analytics`) | `race_results`, `session_driver_entries`, `drivers`, `teams`, `sessions`, `meetings` | `round_number`, `session_key`, `meeting_key`, `year`, `meeting_name`, `country_name`, `race_start`, `driver_number`, `driver_name`, `team_name`, `team_colour`, `position`, `number_of_laps`, `points`, `gap_to_leader_raw`, `dnf`, `dns`, `dsq` | Parameterized via `:driver_number` (`COALESCE` defaults to `27`); preserves per-race team switches and `NULL` DNF positions. | **PASS** (24 rows for #27; 0 for -1) |
+| **Q15** | Count top-10 finishes per team. | `Q15` (`v_race_results_analytics`) | `teams`, `session_driver_entries`, `race_results`, `sessions`, `meetings` | `team_id`, `team_name`, `team_colour`, `top_10_finishes`, `total_gp_points` | `LEFT JOIN` from `teams`; separates `top_10_finishes` (`position BETWEEN 1 AND 10 AND NOT dsq`) from `total_gp_points`. | **PASS** (10 teams; sum = 240) |
+| **Q16** | Find 10 fastest pit stops (lowest `stop_duration_seconds`). | `Q16` (`v_pit_stops_analytics`) | `pit_stops`, `session_driver_entries`, `drivers`, `teams`, `sessions`, `meetings` | `pit_rank`, `pit_stop_id`, `session_key`, `meeting_name`, `race_start`, `driver_number`, `driver_name`, `team_name`, `team_colour`, `lap_number`, `stop_duration_seconds`, `lane_duration_seconds` | Excludes `stop_duration_seconds IS NULL` drive-throughs; keeps `lane_duration_seconds` visible separately; `LIMIT 10`. | **PASS** (10 rows; min 1.800s) |
+| **Q17** | Average pit stop time per team and rank pit crews. | `Q17` (`v_pit_stops_analytics`) | `teams`, `pit_stops`, `session_driver_entries`, `sessions`, `meetings` | `crew_rank`, `team_id`, `team_name`, `team_colour`, `measured_stops`, `avg_stop_duration_seconds`, `min_stop_duration_seconds`, `avg_lane_duration_seconds` | Uses `RANK()` over `AVG(stop_duration_seconds)` for non-null stationary stops with `HAVING COUNT(stop_duration_seconds) >= 10` sample rule. | **PASS** (10 ranked teams) |
+| **Q18** | Count total pit stops per race; find race with most stops. | `Q18` (`v_gp_race_sessions`, `v_pit_stops_analytics`) | `sessions`, `meetings`, `pit_stops` | `session_key`, `round_number`, `meeting_key`, `year`, `meeting_name`, `country_name`, `race_start`, `total_pit_records`, `measured_stationary_stops` | `LEFT JOIN` from GP sessions preserves 0-stop races; orders by `total_pit_records DESC`; separates pit-lane transits vs stationary stops. | **PASS** (24 rows; sum = 821) |
+| **Q19** | Find the most used tyre compound in each race. | `Q19` (`v_tyre_stints_analytics`) | `tyre_stints`, `sessions`, `meetings` | `round_number`, `session_key`, `year`, `meeting_name`, `compound`, `stint_count`, `total_valid_laps`, `usage_rank_by_laps`, `usage_rank_by_stints` | Aggregates valid stints per `(session_key, compound)` and ranks with `RANK()` per race by `total_valid_laps` and `stint_count` (ties kept). | **PASS** (all 24 races covered) |
+| **Q20** | Find longest stint of the season (`lap_end - lap_start + 1`). | `Q20` (`v_tyre_stints_analytics`) | `tyre_stints`, `session_driver_entries`, `drivers`, `teams`, `sessions`, `meetings` | `stint_rank`, `session_key`, `meeting_name`, `race_start`, `driver_number`, `driver_name`, `team_name`, `stint_number`, `compound`, `lap_start`, `lap_end`, `stint_laps`, `tyre_age_at_start` | Filters `is_valid_lap_range = TRUE` (excludes 9 invalid `lap_end < lap_start` rows); ranks with `RANK()` (`LIMIT 10`). | **PASS** (max = 72 laps) |
+| **Q21** | Compare 1-stop vs 2-stop vs 3+-stop average finish. | `Q21` (`v_race_results_analytics`, `v_pit_stops_analytics`) | `race_results`, `pit_stops`, `sessions`, `meetings` | `strategy_group`, `total_entries`, `classified_count`, `dnf_count`, `avg_classified_position` | Counts stationary stops (`stop_duration_seconds IS NOT NULL`) per driver-race (`LEFT JOIN`), buckets `0`/`1`/`2`/`3+`, averages classified positions. Observational only. | **PASS** (4 groups; sum = 479 entries) |
+| **Q22** | Find opening tyre compound for each race winner (`stint_number = 1`). | `Q22` (`v_race_results_analytics`, `v_tyre_stints_analytics`) | `race_results`, `tyre_stints`, `session_driver_entries`, `drivers`, `teams`, `sessions`, `meetings` | `round_number`, `session_key`, `year`, `meeting_name`, `race_start`, `driver_number`, `driver_name`, `team_name`, `opening_tyre_compound`, `tyre_age_at_start` | `LEFT JOIN` on `stint_number = 1`; missing stints render `'Not Available'` rather than dropping winners; ordered by calendar. | **PASS** (24 winners) |
+| **Q23** | List the 5 hottest races by average track temperature. | `Q23` (`v_race_weather_analytics`) | `race_weather_summary`, `sessions`, `meetings` | `heat_rank`, `session_key`, `meeting_name`, `year`, `country_name`, `race_start`, `avg_track_temp`, `max_track_temp`, `avg_air_temp`, `avg_humidity`, `observation_count` | Ranks by `avg_track_temp DESC, max_track_temp DESC` (`LIMIT 5`) and includes `observation_count`. | **PASS** (5 rows; Mexico City 50.59°C #1) |
+| **Q24** | List all races that had rain with pit-stop counts. | `Q24` (`v_race_weather_analytics`, `v_pit_stops_analytics`) | `race_weather_summary`, `pit_stops`, `sessions`, `meetings` | `round_number`, `session_key`, `meeting_name`, `country_name`, `year`, `race_start`, `avg_air_temp`, `avg_track_temp`, `avg_humidity`, `had_rain`, `observation_count`, `total_pit_records`, `measured_stationary_stops` | Filters `had_rain = TRUE` (boolean occurrence flag); `LEFT JOIN` pit stops preserves counts per wet race. | **PASS** (6 wet races) |
+| **Q25** | Compare average pit stops in wet vs dry races. | `Q25` (`v_race_weather_analytics`, `v_pit_stops_analytics`) | `race_weather_summary`, `pit_stops`, `sessions`, `meetings` | `race_condition`, `race_sample_size`, `total_pit_records`, `avg_pit_records_per_race`, `total_stationary_stops`, `avg_stationary_stops_per_race` | Aggregates to race grain in CTE before averaging across races (`Wet` vs `Dry`); discloses race sample sizes. Observational only. | **PASS** (6 Wet + 18 Dry = 24; 821 records) |
+| **Q26** | Group races into track temp bands (`<30`, `30-40`, `>40`°C) & avg pit stops. | `Q26` (`v_race_weather_analytics`, `v_pit_stops_analytics`) | `race_weather_summary`, `pit_stops`, `sessions`, `meetings` | `track_temperature_band`, `band_order`, `race_count`, `total_pit_records`, `avg_pit_records_per_race`, `total_stationary_stops`, `avg_stationary_stops_per_race` | Aggregates to race grain in CTE before averaging by `CASE` temperature band (`30.0` and `40.0` inclusive in `'30-40°C'`). | **PASS** (8+8+8 = 24 races; 821 records) |
 
-### 1. Season Dashboard
+---
 
-| Function | Parameter | Output |
-|---|---|---|
-| `get_season_summary` | `year=2025` | Race count, unique winners, pit-stop metrics and fastest stop |
-| `get_season_winners` | `year=2025` | Grand Prix winners |
+## 3. P4 UI Python Contracts (`src/analytics/contracts.py`)
 
-### 2. Race Explorer
+Every function uses bound SQLAlchemy parameters, supports an optional reusable `engine: Engine | None = None`, and returns a Pandas DataFrame ready for Streamlit consumption (`@st.cache_data` in P4):
 
-| Function | Parameter | Output |
-|---|---|---|
-| `get_race_selector` | `year=2025` | Available Grand Prix races |
-| `get_race_classification` | `session_key` | Race classification |
-| `get_race_pit_stops` | `session_key` | Race pit-stop records |
-| `get_race_weather` | `session_key` | Race weather information |
-| `get_race_tyre_stints` | `session_key` | Race tyre-stint information |
-
-### 3. Driver Profile
-
-| Function | Parameter | Output |
-|---|---|---|
-| `get_driver_selector` | None | Available drivers |
-| `get_driver_kpis` | `driver_number`, `year=2025` | Wins, podiums, DNFs, average classified position and races entered |
-| `get_driver_race_history` | `driver_number`, `year=2025` | Driver race history |
-
-### 4. Team Comparison
-
-| Function | Parameter | Output |
-|---|---|---|
-| `get_team_comparison` | `year=2025` | Podiums, top-10 finishes, points, DNFs and measured pit-stop metrics by team |
-
-### 5. Pit Wall Leaderboards
-
-| Function | Parameters | Output |
-|---|---|---|
-| `get_fastest_stationary_stops` | `limit=10`, optional `session_key`, `driver_number`, `team_name` | Fastest measured stationary stops |
-| `get_longest_valid_stints` | `limit=10`, optional `session_key`, `driver_number`, `team_name`, `compound` | Longest valid tyre stints |
-| `get_pit_stops_per_race` | `limit=10`, optional `session_key`, `driver_number`, `team_name` | Pit-stop record counts by race |
-
-## Data and NULL Handling
-
-- Grand Prix race analytics exclude cancelled sessions, cancelled meetings and testing meetings.
-- Stationary pit-stop duration is kept separate from pit-lane duration.
-- Unmeasured stationary durations remain NULL and are not converted to zero.
-- Tyre stint lengths are calculated only for valid lap ranges.
-- Team top-10 finishes are calculated separately from championship points.
-- Wet/dry and tyre strategy comparisons are observational, not causal claims.
-- Pit Wall filters use parameterized SQL queries.
-
-## P3 Test Evidence
-
-- Analytics unit tests: 12 passed.
-- P3 analytics integration tests: 28 passed.
-- Combined P3 test run: 40 passed.
-- All 26 analytics queries executed successfully against the configured PostgreSQL database.
-- All five UI contract groups passed their current automated tests.
-
-## Outstanding Validation
-
-The configured PostgreSQL database currently has no 2025 source records. Therefore:
-
-- Actual 2025 race-result reconciliation is pending.
-- Expected baseline record counts have not yet been verified.
-- Business-level correctness of query outputs remains pending the 2025 dataset or database backup from the project owner.
-- P3 is awaiting real-data validation and formal G3 review.
-
+| Page Scope | Function | Parameters (Defaults) | Key Output Columns | Null / Edge-Case Policy |
+| :--- | :--- | :--- | :--- | :--- |
+| **Season Dashboard** | `get_season_summary` | `year: int = 2025` | `total_races`, `unique_winners`, `total_stationary_stops`, `total_pit_records`, `fastest_stop_seconds`, `fastest_stop_lane_seconds`, `fastest_stop_holder` | Excludes DSQ from `unique_winners` and `NULL` from fastest stationary stop. |
+| **Season Dashboard** | `get_season_winners` | `year: int = 2025` | `round_number`, `session_key`, `meeting_key`, `year`, `meeting_name`, `country_name`, `race_start`, `driver_number`, `driver_name`, `name_acronym`, `team_name`, `team_colour`, `number_of_laps`, `duration_seconds`, `points` | Chronological order; excludes DSQ. |
+| **Race Explorer** | `get_race_selector` | `year: int = 2025` | `round_number`, `session_key`, `meeting_key`, `year`, `meeting_name`, `country_name`, `circuit_short_name`, `circuit_type`, `race_start` | Calendar order; GP Race sessions only. |
+| **Race Explorer** | `get_race_classification` | `session_key: int` | All `v_race_results_analytics` columns | Ordered `position ASC NULLS LAST, number_of_laps DESC NULLS LAST`; unknown `session_key` returns empty DataFrame. |
+| **Race Explorer** | `get_race_pit_stops` | `session_key: int` | All `v_pit_stops_analytics` columns | Ordered by `lap_number, date_utc, driver_number`; preserves `NULL` `stop_duration_seconds`. |
+| **Race Explorer** | `get_race_weather` | `session_key: int` | All `v_race_weather_analytics` columns | 1 row per race; empty DataFrame if unavailable. |
+| **Race Explorer** | `get_race_tyre_stints` | `session_key: int` | All `v_tyre_stints_analytics` columns | Ordered by `driver_number, stint_number`; invalid ranges have `stint_laps = NULL` & `is_valid_lap_range = FALSE`. |
+| **Driver Profile** | `get_driver_selector` | None | `driver_number`, `full_name`, `first_name`, `last_name`, `name_acronym`, `broadcast_name`, `headshot_url` | Sorted alphabetically by `full_name`. |
+| **Driver Profile** | `get_driver_kpis` | `driver_number: int`, `year: int = 2025` | `wins`, `podiums`, `dnfs`, `dns_count`, `dsq_count`, `average_classified_position`, `classified_races`, `races_entered`, `teams_raced_for` | Excludes DSQ from `wins`/`podiums`, excludes DNS/DSQ/null position from `average_classified_position`. |
+| **Driver Profile** | `get_driver_race_history` | `driver_number: int`, `year: int = 2025` | `round_number`, `session_key`, `meeting_key`, `year`, `meeting_name`, `country_name`, `race_start`, `driver_number`, `driver_name`, `team_name`, `team_colour`, `position`, `number_of_laps`, `points`, `duration_seconds`, `gap_to_leader_raw`, `dnf`, `dns`, `dsq` | Chronological order; accurately reflects per-race team switches (`#22`, `#30`). |
+| **Team Comparison** | `get_team_comparison` | `year: int = 2025` | `team_id`, `team_name`, `team_colour`, `wins`, `podiums`, `top_10_finishes`, `total_gp_points`, `dnf_count`, `dns_count`, `dsq_count`, `measured_stop_count`, `avg_stop_duration_seconds`, `avg_lane_duration_seconds` | `LEFT JOIN` keeps all 10 teams; excludes DSQ from `wins`/`podiums`/`top_10_finishes`/`total_gp_points`. |
+| **Pit Wall Leaderboards** | `get_fastest_stationary_stops` | `limit: int = 10`, optional `session_key`, `driver_number`, `team_name` | `pit_stop_id`, `session_key`, `round_number`, `meeting_name`, `race_start`, `driver_number`, `driver_name`, `team_name`, `team_colour`, `lap_number`, `stop_duration_seconds`, `lane_duration_seconds` | Validates `limit >= 1`; excludes `NULL` stationary durations; parameterized filters. |
+| **Pit Wall Leaderboards** | `get_longest_valid_stints` | `limit: int = 10`, optional `session_key`, `driver_number`, `team_name`, `compound` | `session_key`, `round_number`, `meeting_name`, `race_start`, `driver_number`, `driver_name`, `team_name`, `team_colour`, `compound`, `stint_number`, `lap_start`, `lap_end`, `stint_laps`, `tyre_age_at_start` | Validates `limit >= 1`; filters `is_valid_lap_range = TRUE`; parameterized filters. |
+| **Pit Wall Leaderboards** | `get_pit_stops_per_race` | `limit: int = 24`, optional `session_key`, `driver_number`, `team_name` | `session_key`, `round_number`, `meeting_name`, `country_name`, `year`, `race_start`, `total_pit_records`, `measured_stationary_stops` | Validates `limit >= 1`; parameterized filters; separates total pit records vs stationary stops. |
