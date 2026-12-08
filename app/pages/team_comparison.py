@@ -1,154 +1,167 @@
 """Team Comparison page for ApexLine."""
 
-import streamlit as st
-import plotly.express as px
+from __future__ import annotations
 
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+
+from app.components.ui_helpers import (
+    build_team_color_map,
+    format_decimal,
+    render_friendly_db_error,
+    render_methodology_footer,
+)
 from app.data_access.analytics import run_analytics
 from src.analytics import contracts
 
 
 def main() -> None:
     st.title("🏎️ Team Comparison")
-    st.caption("Compare Formula 1 team performance during the 2025 season.")
+    st.caption(
+        "Compare constructors on podiums, top-10 finishes, GP points, reliability, and stationary pit-crew speed."
+    )
 
     try:
         teams = run_analytics(contracts.get_team_comparison)
+    except Exception:
+        render_friendly_db_error("Team Comparison")
+        return
 
-        if teams.empty:
-            st.warning("No team comparison data is available.")
-            return
+    if teams.empty:
+        st.warning("No team comparison data is available.")
+        render_methodology_footer()
+        return
 
-        # Team performance table
-        st.subheader("2025 Team Performance")
+    all_team_names = teams["team_name"].tolist()
+    selected_teams = st.multiselect(
+        "Select Teams to Compare",
+        options=all_team_names,
+        default=all_team_names,
+    )
 
-        st.dataframe(
-            teams,
-            use_container_width=True,
-            hide_index=True,
-        )
+    if not selected_teams:
+        st.info("Select at least one team above to inspect comparisons.")
+        render_methodology_footer()
+        return
 
-        st.divider()
+    filtered = teams.loc[teams["team_name"].isin(selected_teams)].copy()
+    team_colors = build_team_color_map(filtered)
 
-        # Championship points chart
-        st.subheader("Championship Points Comparison")
+    st.subheader("2025 Constructor Summary")
+    display_teams = pd.DataFrame(
+        {
+            "Team": filtered["team_name"],
+            "Wins": filtered["wins"],
+            "Podiums": filtered["podiums"],
+            "Top-10 Finishes": filtered["top_10_finishes"] if "top_10_finishes" in filtered.columns else None,
+            "GP Points": filtered["total_gp_points"],
+            "DNFs": filtered["dnf_count"],
+            "DNS": filtered["dns_count"],
+            "DSQ": filtered["dsq_count"],
+            "Measured Stops": filtered["measured_stop_count"] if "measured_stop_count" in filtered.columns else None,
+            "Avg Stationary Stop (s)": filtered["avg_stop_duration_seconds"].map(
+                lambda v: format_decimal(v, 3, missing="N/A")
+            ),
+            "Avg Pit Lane (s)": filtered["avg_lane_duration_seconds"].map(
+                lambda v: format_decimal(v, 3, missing="N/A")
+            )
+            if "avg_lane_duration_seconds" in filtered.columns
+            else "N/A",
+        }
+    )
+    st.dataframe(display_teams, width="stretch", hide_index=True)
 
+    st.divider()
+    c1, c2 = st.columns(2)
+
+    with c1:
+        st.subheader("Podiums & Top-10 Finishes")
+        if "top_10_finishes" in filtered.columns:
+            melted_finishes = filtered.melt(
+                id_vars=["team_name"],
+                value_vars=["podiums", "top_10_finishes"],
+                var_name="metric",
+                value_name="count",
+            )
+            melted_finishes["metric"] = melted_finishes["metric"].replace(
+                {"podiums": "Podiums (P1–P3)", "top_10_finishes": "Top-10 Finishes"}
+            )
+            finishes_chart = px.bar(
+                melted_finishes,
+                x="team_name",
+                y="count",
+                color="metric",
+                barmode="group",
+                title="Podiums vs. Top-10 Finishes (GP Races)",
+                labels={"team_name": "Team", "count": "Finishes", "metric": "Metric"},
+            )
+            finishes_chart.update_xaxes(tickangle=-30)
+            st.plotly_chart(finishes_chart, width="stretch")
+
+    with c2:
+        st.subheader("Grand Prix Points (Excludes Sprints)")
         points_chart = px.bar(
-            teams.sort_values("total_gp_points", ascending=False),
+            filtered.sort_values("total_gp_points", ascending=False),
             x="team_name",
             y="total_gp_points",
             color="team_name",
-            title="Total Points by Team",
-            labels={
-                "team_name": "Formula 1 Team",
-                "total_gp_points": "Total Points",
-            },
-            color_discrete_map={
-                f"{row.team_name}": f"#{row.team_colour}"
-                for row in teams.itertuples()
-                if row.team_colour
-            },
+            color_discrete_map=team_colors,
+            title="Total Grand Prix Race Points by Team",
+            labels={"team_name": "Team", "total_gp_points": "Grand Prix Points"},
         )
+        points_chart.update_xaxes(tickangle=-30)
+        st.plotly_chart(points_chart, width="stretch")
 
-        st.plotly_chart(
-            points_chart,
-            use_container_width=True,
+    st.divider()
+    c3, c4 = st.columns(2)
+
+    with c3:
+        st.subheader("Pit Crew Efficiency (Stationary Time)")
+        pit_valid = filtered.dropna(subset=["avg_stop_duration_seconds"]).sort_values(
+            "avg_stop_duration_seconds", ascending=True
         )
+        if pit_valid.empty:
+            st.info("No measured stationary pit-stop averages available for the selected teams.")
+        else:
+            hover_cols = [c for c in ("measured_stop_count", "avg_lane_duration_seconds") if c in pit_valid.columns]
+            pit_chart = px.bar(
+                pit_valid,
+                x="team_name",
+                y="avg_stop_duration_seconds",
+                color="team_name",
+                color_discrete_map=team_colors,
+                hover_data=hover_cols,
+                title="Average Stationary Stop Duration (seconds)",
+                labels={"team_name": "Team", "avg_stop_duration_seconds": "Avg Stationary Stop (s)"},
+            )
+            pit_chart.update_xaxes(tickangle=-30)
+            st.plotly_chart(pit_chart, width="stretch")
 
-        st.divider()
-
-        # Race wins and podiums
-        st.subheader("Race Wins and Podiums")
-
-        performance = teams.melt(
-            id_vars=["team_name"],
-            value_vars=["wins", "podiums"],
-            var_name="performance_type",
-            value_name="count",
-        )
-
-        performance_chart = px.bar(
-            performance,
-            x="team_name",
-            y="count",
-            color="performance_type",
-            barmode="group",
-            title="Team Wins and Podium Finishes",
-            labels={
-                "team_name": "Team",
-                "count": "Number of Finishes",
-                "performance_type": "Performance",
-            },
-        )
-
-        st.plotly_chart(
-            performance_chart,
-            use_container_width=True,
-        )
-
-        st.divider()
-
-        # Pit stop comparison
-        st.subheader("Pit Stop Performance")
-
-        pit_chart = px.bar(
-            teams.sort_values(
-                "avg_stop_duration_seconds",
-                ascending=True,
-            ),
-            x="team_name",
-            y="avg_stop_duration_seconds",
-            color="team_name",
-            title="Average Stationary Pit Stop Duration",
-            labels={
-                "team_name": "Team",
-                "avg_stop_duration_seconds": "Average Duration (seconds)",
-            },
-            color_discrete_map={
-                f"{row.team_name}": f"#{row.team_colour}"
-                for row in teams.itertuples()
-                if row.team_colour
-            },
-        )
-
-        st.plotly_chart(
-            pit_chart,
-            use_container_width=True,
-        )
-
-        st.divider()
-
-        # Race incident comparison
-        st.subheader("Race Reliability")
-
-        incidents = teams.melt(
+    with c4:
+        st.subheader("Reliability (DNF, DNS, DSQ)")
+        incidents = filtered.melt(
             id_vars=["team_name"],
             value_vars=["dnf_count", "dns_count", "dsq_count"],
             var_name="incident_type",
             value_name="count",
         )
-
+        incidents["incident_type"] = incidents["incident_type"].replace(
+            {"dnf_count": "DNF", "dns_count": "DNS", "dsq_count": "DSQ"}
+        )
         incident_chart = px.bar(
             incidents,
             x="team_name",
             y="count",
             color="incident_type",
             barmode="group",
-            title="DNF, DNS and Disqualification Records",
-            labels={
-                "team_name": "Team",
-                "count": "Number of Incidents",
-                "incident_type": "Incident Type",
-            },
+            title="DNF, DNS, and DSQ Incidents by Team",
+            labels={"team_name": "Team", "count": "Incidents", "incident_type": "Category"},
         )
+        incident_chart.update_xaxes(tickangle=-30)
+        st.plotly_chart(incident_chart, width="stretch")
 
-        st.plotly_chart(
-            incident_chart,
-            use_container_width=True,
-        )
-
-    except Exception as error:
-        st.error("Unable to load Team Comparison data.")
-        st.exception(error)
+    render_methodology_footer()
 
 
 if __name__ == "__main__":

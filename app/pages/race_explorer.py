@@ -1,249 +1,199 @@
 """Race Explorer page for ApexLine."""
 
-import streamlit as st
-import plotly.express as px
+from __future__ import annotations
 
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+
+from app.components.charts import build_tyre_strategy_chart
+from app.components.ui_helpers import (
+    build_team_color_map,
+    format_classification_table,
+    format_decimal,
+    format_pit_stops_table,
+    render_friendly_db_error,
+    render_methodology_footer,
+)
 from app.data_access.analytics import run_analytics
 from src.analytics import contracts
 
 
 def main() -> None:
     st.title("🏁 Race Explorer")
-    st.caption("Explore race results, pit stops, weather and tyre strategies.")
+    st.caption("Inspect full Grand Prix classification, pit stops, weather coverage, and horizontal tyre stints.")
 
     try:
         races = run_analytics(contracts.get_race_selector)
+    except Exception:
+        render_friendly_db_error("Race Explorer")
+        return
 
-        if races.empty:
-            st.warning("No race records are available.")
-            return
+    if races.empty:
+        st.warning("No Grand Prix race records are available.")
+        render_methodology_footer()
+        return
 
-        # Race selection
-        race_options = {
-            f"Round {row.round_number} - {row.meeting_name}":
-                int(row.session_key)
-            for row in races.itertuples()
-        }
+    race_options = {
+        f"Round {int(row.round_number)} — {row.meeting_name} ({row.country_name})": int(row.session_key)
+        for row in races.itertuples()
+    }
+    selected_race = st.selectbox("Select Grand Prix", options=list(race_options.keys()))
+    session_key = race_options[selected_race]
+    race_info = races.loc[races["session_key"] == session_key].iloc[0]
 
-        selected_race = st.selectbox(
-            "Select Grand Prix",
-            options=list(race_options.keys()),
-        )
+    st.subheader(race_info["meeting_name"])
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Round", int(race_info["round_number"]))
+    c2.metric("Country", str(race_info["country_name"]))
+    c3.metric("Circuit", str(race_info["circuit_short_name"]))
+    c4.metric("Circuit Type", str(race_info.get("circuit_type") or "Unknown"))
 
-        session_key = race_options[selected_race]
+    try:
+        classification = run_analytics(contracts.get_race_classification, session_key=session_key)
+        pit_stops = run_analytics(contracts.get_race_pit_stops, session_key=session_key)
+        weather = run_analytics(contracts.get_race_weather, session_key=session_key)
+        tyre_stints = run_analytics(contracts.get_race_tyre_stints, session_key=session_key)
+    except Exception:
+        render_friendly_db_error("selected Grand Prix data")
+        return
 
-        race_info = races.loc[
-            races["session_key"] == session_key
-        ].iloc[0]
+    # Optional in-race team & driver filters
+    all_teams = sorted(classification["team_name"].dropna().unique().tolist()) if not classification.empty else []
+    all_drivers = sorted(classification["driver_name"].dropna().unique().tolist()) if not classification.empty else []
 
-        st.subheader(race_info["meeting_name"])
+    f1, f2 = st.columns(2)
+    selected_teams = f1.multiselect("Filter by Team (optional)", options=all_teams, default=[])
+    selected_drivers = f2.multiselect("Filter by Driver (optional)", options=all_drivers, default=[])
 
-        col1, col2, col3 = st.columns(3)
-        col1.metric("Round", int(race_info["round_number"]))
-        col2.metric("Country", race_info["country_name"])
-        col3.metric("Circuit", race_info["circuit_short_name"])
+    def _apply_filters(df: pd.DataFrame) -> pd.DataFrame:
+        out = df
+        if selected_teams and "team_name" in out.columns:
+            out = out.loc[out["team_name"].isin(selected_teams)]
+        if selected_drivers and "driver_name" in out.columns:
+            out = out.loc[out["driver_name"].isin(selected_drivers)]
+        return out
 
-        st.divider()
+    filtered_classification = _apply_filters(classification)
+    filtered_pits = _apply_filters(pit_stops)
+    filtered_stints = _apply_filters(tyre_stints)
 
-        # Load selected race data
-        classification = run_analytics(
-            contracts.get_race_classification,
-            session_key=session_key,
-        )
+    st.divider()
+    results_tab, pit_tab, tyre_tab, weather_tab = st.tabs(
+        ["Race Classification", "Pit Stops", "Tyre Strategy", "Weather Summary"]
+    )
 
-        pit_stops = run_analytics(
-            contracts.get_race_pit_stops,
-            session_key=session_key,
-        )
+    with results_tab:
+        st.subheader("Race Classification")
+        if filtered_classification.empty:
+            st.info("No classification records match the current filters.")
+        else:
+            st.dataframe(format_classification_table(filtered_classification), width="stretch", hide_index=True)
 
-        weather = run_analytics(
-            contracts.get_race_weather,
-            session_key=session_key,
-        )
+            if {"driver_name", "points", "team_name"}.issubset(filtered_classification.columns):
+                pts_df = filtered_classification.sort_values(
+                    ["points", "position"], ascending=[False, True], na_position="last"
+                )
+                chart = px.bar(
+                    pts_df,
+                    x="driver_name",
+                    y="points",
+                    color="team_name",
+                    color_discrete_map=build_team_color_map(pts_df),
+                    title="Grand Prix Points Scored by Driver",
+                    labels={"driver_name": "Driver", "points": "Points", "team_name": "Team"},
+                )
+                chart.update_xaxes(tickangle=-35)
+                st.plotly_chart(chart, width="stretch")
 
-        tyre_stints = run_analytics(
-            contracts.get_race_tyre_stints,
-            session_key=session_key,
-        )
+    with pit_tab:
+        st.subheader("Pit Stop Analysis")
+        if filtered_pits.empty:
+            st.info("No pit stop records match the current filters.")
+        else:
+            valid_stationary = filtered_pits.dropna(subset=["stop_duration_seconds"])
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Total Pit-Lane Records", len(filtered_pits))
+            m2.metric("Measured Stationary Stops", len(valid_stationary))
+            fastest = valid_stationary["stop_duration_seconds"].min() if not valid_stationary.empty else None
+            m3.metric("Fastest Stationary Stop", format_decimal(fastest, 3, " s"))
 
-        # Tabs for race analysis
-        results_tab, pit_tab, weather_tab, tyre_tab = st.tabs(
-            ["Race Classification", "Pit Stops", "Weather", "Tyre Strategy"]
-        )
+            if len(filtered_pits) > len(valid_stationary):
+                st.caption(
+                    f"Note: {len(filtered_pits) - len(valid_stationary)} pit-lane record(s) have `NULL` "
+                    "stationary box duration (e.g., Safety Car pit-lane drive-throughs) and are excluded from stationary stop charts."
+                )
 
-        # Race classification
-        with results_tab:
-            st.subheader("Race Classification")
+            st.dataframe(format_pit_stops_table(filtered_pits), width="stretch", hide_index=True)
 
-            if classification.empty:
-                st.info("No classification data available.")
+            if not valid_stationary.empty:
+                chart = px.bar(
+                    valid_stationary.sort_values("stop_duration_seconds", ascending=True),
+                    x="driver_name",
+                    y="stop_duration_seconds",
+                    color="team_name",
+                    color_discrete_map=build_team_color_map(valid_stationary),
+                    hover_data=["lap_number", "lane_duration_seconds"],
+                    title="Measured Stationary Pit Stop Duration (seconds)",
+                    labels={
+                        "driver_name": "Driver",
+                        "stop_duration_seconds": "Stationary Stop (seconds)",
+                        "team_name": "Team",
+                    },
+                )
+                chart.update_xaxes(tickangle=-35)
+                st.plotly_chart(chart, width="stretch")
+
+    with tyre_tab:
+        st.subheader("Tyre Strategy Timeline")
+        if filtered_stints.empty:
+            st.info("No tyre stint records match the current filters.")
+        else:
+            strategy_fig, excluded_count = build_tyre_strategy_chart(filtered_stints, filtered_classification)
+            if excluded_count > 0:
+                st.warning(
+                    f"{excluded_count} stint record(s) had missing or invalid lap bounds (`lap_end < lap_start`) "
+                    "and were excluded from the stint bar timeline while remaining visible in the table below."
+                )
+            if strategy_fig is not None:
+                st.plotly_chart(strategy_fig, width="stretch")
             else:
-                st.dataframe(
-                    classification,
-                    use_container_width=True,
-                    hide_index=True,
-                )
+                st.info("No valid lap-range stints are available to plot for the current filters.")
 
-                if {"driver_name", "points"}.issubset(classification.columns):
-                    chart = px.bar(
-                        classification.sort_values(
-                            "points", ascending=False
-                        ),
-                        x="driver_name",
-                        y="points",
-                        color="team_name",
-                        title="Points Scored by Drivers",
-                        labels={
-                            "driver_name": "Driver",
-                            "points": "Points",
-                            "team_name": "Team",
-                        },
-                    )
+            stint_table = pd.DataFrame(
+                {
+                    "Driver": filtered_stints["driver_name"],
+                    "Team": filtered_stints["team_name"],
+                    "Stint #": filtered_stints["stint_number"],
+                    "Compound": filtered_stints["compound"].fillna("UNKNOWN"),
+                    "Lap Start": filtered_stints["lap_start"],
+                    "Lap End": filtered_stints["lap_end"],
+                    "Valid Laps": filtered_stints["stint_laps"],
+                    "Tyre Age at Start": filtered_stints["tyre_age_at_start"],
+                    "Valid Range": filtered_stints["is_valid_lap_range"],
+                }
+            )
+            st.dataframe(stint_table, width="stretch", hide_index=True)
 
-                    st.plotly_chart(
-                        chart,
-                        use_container_width=True,
-                    )
+    with weather_tab:
+        st.subheader("Race Weather Summary")
+        if weather.empty:
+            st.info("No weather summary observations are available for this race.")
+        else:
+            w = weather.iloc[0]
+            w1, w2, w3, w4 = st.columns(4)
+            w1.metric("Avg Air Temp", format_decimal(w["avg_air_temp"], 1, " °C"))
+            w2.metric("Avg Track Temp", format_decimal(w["avg_track_temp"], 1, " °C"))
+            w3.metric("Max Track Temp", format_decimal(w.get("max_track_temp"), 1, " °C"))
+            w4.metric("Avg Humidity", format_decimal(w["avg_humidity"], 1, " %"))
 
-        # Pit stop analysis
-        with pit_tab:
-            st.subheader("Pit Stop Analysis")
+            w5, w6, w7 = st.columns(3)
+            w5.metric("Rainfall Occurred", "Wet (Rain Observed)" if bool(w["had_rain"]) else "Dry (No Rain)")
+            w6.metric("Track Temp Band", str(w["track_temperature_band"]))
+            w7.metric("Observations", int(w["observation_count"]))
+            st.caption("`had_rain` is a session-level boolean occurrence indicator, not a rainfall volume measure.")
 
-            if pit_stops.empty:
-                st.info("No pit stop records available.")
-            else:
-                col1, col2 = st.columns(2)
-
-                col1.metric("Total Pit Records", len(pit_stops))
-
-                if "stop_duration_seconds" in pit_stops.columns:
-                    fastest = pit_stops[
-                        "stop_duration_seconds"
-                    ].min()
-
-                    if fastest is not None:
-                        col2.metric(
-                            "Fastest Stationary Stop",
-                            f"{fastest:.2f} sec",
-                        )
-
-                st.dataframe(
-                    pit_stops,
-                    use_container_width=True,
-                    hide_index=True,
-                )
-
-                if {
-                    "driver_name",
-                    "stop_duration_seconds",
-                }.issubset(pit_stops.columns):
-                    chart = px.bar(
-                        pit_stops,
-                        x="driver_name",
-                        y="stop_duration_seconds",
-                        color="team_name",
-                        title="Stationary Pit Stop Duration",
-                        labels={
-                            "driver_name": "Driver",
-                            "stop_duration_seconds": "Stop Duration (seconds)",
-                        },
-                    )
-
-                    st.plotly_chart(
-                        chart,
-                        use_container_width=True,
-                    )
-
-        # Weather analysis
-        with weather_tab:
-            st.subheader("Race Weather Conditions")
-
-            if weather.empty:
-                st.info("No weather records available.")
-            else:
-                weather_data = weather.iloc[0]
-
-                col1, col2, col3 = st.columns(3)
-
-                col1.metric(
-                    "Average Air Temperature",
-                    f"{weather_data['avg_air_temp']:.1f} °C"
-                    if weather_data["avg_air_temp"] is not None
-                    else "N/A",
-                )
-
-                col2.metric(
-                    "Average Track Temperature",
-                    f"{weather_data['avg_track_temp']:.1f} °C"
-                    if weather_data["avg_track_temp"] is not None
-                    else "N/A",
-                )
-
-                col3.metric(
-                    "Average Humidity",
-                    f"{weather_data['avg_humidity']:.1f}%"
-                    if weather_data["avg_humidity"] is not None
-                    else "N/A",
-                )
-
-                st.write(
-                    "**Rain observed:**",
-                    "Yes" if weather_data["had_rain"] else "No",
-                )
-
-                st.write(
-                    "**Track Temperature Band:**",
-                    weather_data["track_temperature_band"],
-                )
-
-                st.dataframe(
-                    weather,
-                    use_container_width=True,
-                    hide_index=True,
-                )
-
-        # Tyre strategy analysis
-        with tyre_tab:
-            st.subheader("Tyre Stint Analysis")
-
-            if tyre_stints.empty:
-                st.info("No tyre stint records available.")
-            else:
-                st.dataframe(
-                    tyre_stints,
-                    use_container_width=True,
-                    hide_index=True,
-                )
-
-                if {
-                    "compound",
-                    "stint_laps",
-                }.issubset(tyre_stints.columns):
-                    valid_stints = tyre_stints.dropna(
-                        subset=["stint_laps", "compound"]
-                    )
-
-                    if not valid_stints.empty:
-                        chart = px.bar(
-                            valid_stints,
-                            x="compound",
-                            y="stint_laps",
-                            color="team_name",
-                            title="Tyre Stint Length by Compound",
-                            labels={
-                                "compound": "Tyre Compound",
-                                "stint_laps": "Number of Laps",
-                            },
-                        )
-
-                        st.plotly_chart(
-                            chart,
-                            use_container_width=True,
-                        )
-
-    except Exception as error:
-        st.error("Unable to load Race Explorer data.")
-        st.exception(error)
+    render_methodology_footer()
 
 
 if __name__ == "__main__":

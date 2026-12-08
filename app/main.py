@@ -1,4 +1,6 @@
-"""Main entry point for the ApexLine Streamlit dashboard."""
+"""Main entry point for the ApexLine Streamlit analytics dashboard."""
+
+from __future__ import annotations
 
 import streamlit as st
 
@@ -6,7 +8,7 @@ from app.data_access.database import get_database_status
 
 
 st.set_page_config(
-    page_title="ApexLine | F1 Analytics",
+    page_title="ApexLine | 2025 F1 Pit Wall Analytics",
     page_icon="🏎️",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -14,8 +16,7 @@ st.set_page_config(
 
 
 def main() -> None:
-    """Configure the dashboard navigation and application."""
-
+    """Configure navigation, database health badge, and cache controls."""
     st.sidebar.title("🏎️ ApexLine")
     st.sidebar.caption("Formula 1 Analytics | 2025 Season")
 
@@ -56,12 +57,13 @@ def main() -> None:
 
     try:
         status = get_database_status()
-        st.sidebar.success(
-            f"Connected to {status['database']}"
-        )
-    except Exception as error:
-        st.sidebar.error("Database connection failed.")
-        st.sidebar.caption(str(error))
+        st.sidebar.success(f"Database connected: `{status['database']}`")
+    except Exception:
+        st.sidebar.error("Database unavailable. Check `apexline-postgres` and `.env`.")
+
+    if st.sidebar.button("Refresh Cached Data", width="stretch"):
+        st.cache_data.clear()
+        st.rerun()
 
     navigation.run()
 

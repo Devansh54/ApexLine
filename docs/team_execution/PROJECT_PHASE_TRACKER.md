@@ -20,10 +20,10 @@ Every AI coding agent (or developer) cloning or opening **ApexLine** MUST follow
 4. **Verify prerequisite gates are approved:** Confirm that the preceding phase (`G0`–`G4`) is marked `COMPLETED` / approved by Devansh.
 5. **Read your phase's dedicated instruction document** listed in Section 3.
 6. **Inspect the actual repository files, PostgreSQL schema (`sql/schema.sql`), views (`sql/views.sql`), query catalogue (`docs/query_catalogue.md`), and data dictionary (`docs/data_dictionary.md`)** before writing code.
-7. **Work strictly within your assigned phase and owned directories.** Do not refactor or overwrite earlier completed phases (`P0`–`P3`) or start future owners' phases (`P5`).
+7. **Work strictly within your assigned phase and owned directories.** Do not refactor or overwrite earlier completed phases (`P0`–`P4`) without documented defect escalation and Devansh approval.
 8. **Follow all testing requirements:** Execute unit, integration, and regression tests against the real repository and PostgreSQL database; never fabricate or skip tests.
 9. **Update this tracker and prepare the handover report** upon completing your work (setting your phase to `READY FOR REVIEW`—never `COMPLETED`).
-10. **Stop and wait for explicit approval from Devansh** before any next phase begins.
+10. **Stop and wait for explicit approval from Devansh** before any release or transition.
 
 ---
 
@@ -37,11 +37,11 @@ Every AI coding agent (or developer) cloning or opening **ApexLine** MUST follow
 | **P0** | Devansh | Planning and technical baseline | `G0` | **COMPLETED** | Approved baseline (`docs/reconciliation_and_baseline.md`, `docs/task_dependency_map.md`), `.env.example`, `requirements.txt`, `pytest.ini`. |
 | **P1** | Devansh | API integration and raw data extraction | `G1` | **COMPLETED** | OpenF1 2025 client, discovery manifest, atomic raw storage, and reconciliation (`120/120` race endpoints captured, idempotent cache verified). |
 | **P2** | Devansh | Transformation, validation and PostgreSQL | `G2` | **COMPLETED** | PostgreSQL 16 (`docker-compose.yml`), `sql/schema.sql`, Pandas ETL, integrity checks, full 2025 dataset loaded (`25 passed` tests). Gate `G2` approved. |
-| **P3** | Mansi | SQL analytics | `G3` | **COMPLETED – G3 APPROVED** | Independent QA review & corrections completed (`sql/views.sql`, `sql/queries.sql` Q01–Q26, `src/analytics/`, `docs/query_catalogue.md`). All `43` unit + PostgreSQL integration tests passed. Gate `G3` approved. |
-| **P4** | Nilakshi | Streamlit application | `G4` | **READY TO START** | Read `docs/team_execution/P4_NILAKSHI_STREAMLIT_APPLICATION.md` and `docs/query_catalogue.md` before starting. |
-| **P5** | Harsh | Final integration, testing and deployment | `G5` | **BLOCKED – WAITING FOR G4** | Cannot start until P4 passes `G4` and `P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md` is finalized. |
+| **P3** | Mansi | SQL analytics | `G3` | **COMPLETED – G3 APPROVED** | Independent QA review & corrections completed (`sql/views.sql`, `sql/queries.sql` Q01–Q26, `src/analytics/`, `docs/query_catalogue.md`). `43/43` tests passed. Gate `G3` approved. |
+| **P4** | Nilakshi | Streamlit application | `G4` | **COMPLETED – G4 APPROVED** | Integrated PR #3 (`9a9a3c3`), corrected UI/chart/filter/caching/error-handling defects across `app/`, verified `54/54` unit + integration/E2E tests + live Streamlit health `200 ok`. Gate `G4` approved. |
+| **P5** | Harsh | Final integration, testing and deployment | `G5` | **READY TO START** | Read `docs/team_execution/P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md` before starting. |
 
-> **Governance Rule:** Only **Devansh** (Project Coordinator) may approve stage gates (`G0`–`G5`) and transition a phase from `READY FOR REVIEW` to `COMPLETED` (or `REJECTED / REQUIRES FIXES`) and unlock the next owner's phase.
+> **Governance Rule:** Only **Devansh** (Project Coordinator) may approve stage gates (`G0`–`G5`) and transition a phase from `READY FOR REVIEW` to `COMPLETED` (or `REJECTED / REQUIRES FIXES`).
 
 ---
 
@@ -51,21 +51,21 @@ Every AI coding agent (or developer) cloning or opening **ApexLine** MUST follow
 | :--- | :--- | :--- | :--- |
 | **P0–P2** | Devansh | `docs/reconciliation_and_baseline.md`, `docs/task_dependency_map.md`, `docs/data_dictionary.md` | Completed |
 | **P3** | Mansi | [P3_MANSI_SQL_ANALYTICS.md](P3_MANSI_SQL_ANALYTICS.md) | Completed (`G3` Approved) |
-| **P4** | Nilakshi | [P4_NILAKSHI_STREAMLIT_APPLICATION.md](P4_NILAKSHI_STREAMLIT_APPLICATION.md) | **Created & Active** |
-| **P5** | Harsh | `docs/team_execution/P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md` *(pending)* | Pending creation after Gate `G4` approval |
+| **P4** | Nilakshi | [P4_NILAKSHI_STREAMLIT_APPLICATION.md](P4_NILAKSHI_STREAMLIT_APPLICATION.md) | Completed (`G4` Approved) |
+| **P5** | Harsh | [P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md](P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md) | **Created & Active** |
 
 ---
 
 ## 4. Strict Sequential Execution & Collision Prevention
 
-1. **Active Owner Rule:** Only **one** implementation owner is active at any point in time (`Devansh → Mansi → Nilakshi → Harsh`). Currently, **Nilakshi (P4)** is the sole active implementation owner.
+1. **Active Owner Rule:** Only **one** implementation owner is active at any point in time (`Devansh → Mansi → Nilakshi → Harsh`). Currently, **Harsh (P5)** is the sole active owner.
 2. **Module Ownership Boundaries:**
    - **Devansh (`P0`–`P2`):** `src/config.py`, `src/ingestion/`, `src/transformation/`, `src/validation/`, `src/database/`, `sql/schema.sql`, `docker-compose.yml`.
    - **Mansi (`P3`):** `sql/views.sql`, `sql/queries.sql`, `src/analytics/`, P3 tests, and `docs/query_catalogue.md`.
-   - **Nilakshi (`P4`):** `app/` (`app/app.py`, `app/pages/`, `app/components/`, `app/data_access/`) and P4 UI/functional tests.
-   - **Harsh (`P5`):** End-to-end integration/regression/UAT test suites, performance verification, defect tracking, deployment packaging, and run walkthrough.
-3. **Defect Routing:** If a downstream owner discovers a defect in an upstream component, log the defect and escalate it to Devansh / the original component owner; do not silently rewrite another owner's modules.
-4. **Contract Freeze:** `sql/schema.sql` (`G2`) and `sql/views.sql` / `src/analytics/contracts.py` (`G3`) are frozen. Any proposed change requires documented justification and explicit approval from Devansh.
+   - **Nilakshi (`P4`):** `app/` (`app/main.py`, `app/pages/`, `app/components/`, `app/data_access/`) and P4 UI tests.
+   - **Harsh (`P5`):** End-to-end integration/regression/UAT test reports (`docs/qa/`), `tests/regression/`, deployment configuration/guide (`docs/DEPLOYMENT_GUIDE.md`), and final `README.md`.
+3. **Defect Routing:** If a defect is discovered in an upstream component, log it in `docs/qa/DEFECT_LOG.md` and route it to the original owner (`Devansh`, `Mansi`, or `Nilakshi`) rather than rewriting upstream code independently.
+4. **Contract Freeze:** `sql/schema.sql` (`G2`), `sql/views.sql` / `src/analytics/contracts.py` (`G3`), and `app/` contracts (`G4`) are frozen unless changed via an approved defect/change request.
 
 ---
 
@@ -74,17 +74,17 @@ Every AI coding agent (or developer) cloning or opening **ApexLine** MUST follow
 At the end of every phase, the executing AI agent **MUST**:
 
 1. **Stop implementation** for any subsequent phase.
-2. **Run all relevant tests** (phase unit tests, database/integration tests, and regression tests for all prior phases).
+2. **Run all relevant tests** (unit, integration, UI/E2E, and full regression tests).
 3. **Generate a factual test summary** (exact commands run and observed pass/fail counts).
 4. **Update this tracker** (`docs/team_execution/PROJECT_PHASE_TRACKER.md`), changing the active phase status to `READY FOR REVIEW` (never `COMPLETED`).
-5. **Update the relevant phase task/contract documentation** (e.g., run instructions / known limitations).
+5. **Update the relevant phase task/contract/release documentation**.
 6. **List all files created and modified** during the phase.
 7. **Document any outstanding issues, edge cases, or limitations.**
-8. **Produce a formal handover report** for the next phase and for Devansh's gate review.
+8. **Produce a formal handover/release report** for Devansh's gate review.
 9. **Announce clearly:**
-   > `YOUR ASSIGNED PHASE IS COMPLETE – READY FOR REVIEW.`
+   > `YOUR ASSIGNED PHASE IS COMPLETE – READY FOR FINAL PROJECT REVIEW.` *(for P5)*
 10. **State explicitly:**
-    > `STOP: Do not begin the next person's phase. Await approval from Devansh.`
+    > `STOP: Await final release approval from Devansh.`
 
 ---
 
@@ -97,6 +97,7 @@ At the end of every phase, the executing AI agent **MUST**:
 - **WBS & Dependency Matrix:** `docs/task_dependency_map.md`
 - **PostgreSQL Schema & Data Dictionary:** `sql/schema.sql`, `docs/data_dictionary.md`
 - **SQL Views, Queries & Contracts:** `sql/views.sql`, `sql/queries.sql`, `docs/query_catalogue.md`, `src/analytics/`
+- **Streamlit Application Entry Point:** `app/main.py` (`python -m streamlit run app/main.py`)
 - **Local Environment Setup:** `.env.example`, `docker-compose.yml`, `requirements.txt`, `pytest.ini`
 
 ---
@@ -109,5 +110,5 @@ At the end of every phase, the executing AI agent **MUST**:
 | `G1` | `P1 -> P2` | Devansh | 2026-12-04 | `120/120` 2025 Grand Prix race endpoints captured (`data/raw/year=2025/`), idempotent cache rerun verified, `14/14` P0–P1 unit tests passed. |
 | `G2` | `P2 -> P3` | Devansh | 2026-12-04 | PostgreSQL 16 (`apexline-postgres` on `127.0.0.1:5433`) healthy, `sql/schema.sql` applied, full 2025 dataset loaded (`0` rejected, `479` results, `821` pit stops, `1,318` stints, `24` weather rows), `25/25` unit + integration tests passed. |
 | `G3` | `P3 -> P4` | Devansh (QA Review) | 2026-12-06 | Reviewed PR #1 (`a88a4b5`), rejected/excluded out-of-scope `dashboard/app.py` from open PR #2, corrected SQL defects (`Q04`, `Q08`–`Q26` & `sql/views.sql`), updated `src/analytics/` contracts & `docs/query_catalogue.md`, verified `43/43` unit + PostgreSQL integration tests (`EXPLAIN ANALYZE` `< 3.1 ms` per query), and prepared `P4_NILAKSHI_STREAMLIT_APPLICATION.md`. |
-| `G4` | `P4 -> P5` | *Pending* | — | *Awaiting Nilakshi's P4 Streamlit application and Gate G4 review.* |
-| `G5` | `P5 -> Release` | *Pending* | — | *Blocked until G4.* |
+| `G4` | `P4 -> P5` | Devansh (QA Review) | 2026-12-08 | Integrated PR #3 (`9a9a3c3`), built `app/components/` (`ui_helpers.py`, `charts.py` horizontal compound-coloured stint timeline), added `@st.cache_data` in `app/data_access/analytics.py`, fixed missing filters (`Race Explorer`, `Team Comparison`, `Pit Wall`), `NaN` guards, and sanitized DB errors; verified `54/54` unit + integration/E2E `AppTest` tests + live Streamlit `/_stcore/health` `200 ok`; prepared `P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md`. |
+| `G5` | `P5 -> Release` | *Pending* | — | *Awaiting Harsh's P5 integration/UAT/deployment verification and final release sign-off.* |

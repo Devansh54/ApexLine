@@ -1,276 +1,248 @@
-"""Pit Wall Leaderboards page for ApexLine."""
+"""Pit Wall Leaderboards and Strategy/Weather Context page for ApexLine."""
 
-import streamlit as st
+from __future__ import annotations
+
+import pandas as pd
 import plotly.express as px
+import streamlit as st
 
-from app.data_access.analytics import run_analytics
+from app.components.ui_helpers import (
+    COMPOUND_COLORS,
+    build_team_color_map,
+    format_decimal,
+    render_friendly_db_error,
+    render_methodology_footer,
+)
+from app.data_access.analytics import run_analytics, run_numbered_query
 from src.analytics import contracts
-
-
-def get_team_colors(data):
-    """Create a Plotly color map using team colors from the database."""
-    return {
-        row["team_name"]: f"#{row['team_colour']}"
-        for _, row in data[["team_name", "team_colour"]]
-        .dropna()
-        .drop_duplicates()
-        .iterrows()
-        if row["team_colour"]
-    }
 
 
 def main() -> None:
     st.title("⏱️ Pit Wall Leaderboards")
     st.caption(
-        "Explore the fastest pit stops, longest tyre stints "
-        "and pit stop activity across the 2025 Formula 1 season."
+        "Filter fastest stationary stops, longest valid tyre stints, pit activity by race, and observational strategy/weather trends."
     )
 
     try:
-        # Leaderboard settings
-        col1, col2 = st.columns(2)
+        races = run_analytics(contracts.get_race_selector)
+        drivers = run_analytics(contracts.get_driver_selector)
+        teams = run_analytics(contracts.get_team_comparison)
+    except Exception:
+        render_friendly_db_error("Pit Wall filter options")
+        return
 
-        with col1:
-            fastest_limit = st.slider(
-                "Fastest pit stops to display",
-                min_value=5,
-                max_value=20,
-                value=10,
-            )
+    race_map = {"All Races": None}
+    if not races.empty:
+        for row in races.itertuples():
+            race_map[f"Round {int(row.round_number)} — {row.meeting_name}"] = int(row.session_key)
 
-        with col2:
-            stint_limit = st.slider(
-                "Longest tyre stints to display",
-                min_value=5,
-                max_value=20,
-                value=10,
-            )
+    team_options = ["All Teams"] + (sorted(teams["team_name"].tolist()) if not teams.empty else [])
 
-        # Load data using existing P3 analytics contracts
+    driver_map = {"All Drivers": None}
+    if not drivers.empty:
+        for row in drivers.itertuples():
+            driver_map[f"{row.full_name} (#{int(row.driver_number)})"] = int(row.driver_number)
+
+    compound_options = ["All Compounds", "SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET"]
+
+    f1, f2, f3, f4, f5 = st.columns([2, 2, 2, 1.5, 1.5])
+    selected_race_label = f1.selectbox("Race Filter", options=list(race_map.keys()))
+    selected_team_label = f2.selectbox("Team Filter", options=team_options)
+    selected_driver_label = f3.selectbox("Driver Filter", options=list(driver_map.keys()))
+    selected_compound = f4.selectbox("Tyre Compound (Stints)", options=compound_options)
+    top_n = f5.slider("Top N", min_value=5, max_value=25, value=10)
+
+    session_filter = race_map[selected_race_label]
+    team_filter = None if selected_team_label == "All Teams" else selected_team_label
+    driver_filter = driver_map[selected_driver_label]
+    compound_filter = None if selected_compound == "All Compounds" else selected_compound
+
+    try:
         fastest_stops = run_analytics(
             contracts.get_fastest_stationary_stops,
-            limit=fastest_limit,
+            limit=top_n,
+            session_key=session_filter,
+            driver_number=driver_filter,
+            team_name=team_filter,
         )
-
         longest_stints = run_analytics(
             contracts.get_longest_valid_stints,
-            limit=stint_limit,
+            limit=top_n,
+            session_key=session_filter,
+            driver_number=driver_filter,
+            team_name=team_filter,
+            compound=compound_filter,
         )
-
         pit_stops_per_race = run_analytics(
             contracts.get_pit_stops_per_race,
             limit=24,
+            session_key=session_filter,
+            driver_number=driver_filter,
+            team_name=team_filter,
         )
+    except Exception:
+        render_friendly_db_error("Pit Wall Leaderboards")
+        return
 
-        # Summary metrics
-        st.subheader("Pit Stop Season Overview")
+    st.divider()
+    m1, m2, m3 = st.columns(3)
+    total_records = int(pit_stops_per_race["total_pit_records"].sum()) if not pit_stops_per_race.empty else 0
+    total_stationary = (
+        int(pit_stops_per_race["measured_stationary_stops"].sum()) if not pit_stops_per_race.empty else 0
+    )
+    fastest_time = (
+        fastest_stops["stop_duration_seconds"].min()
+        if not fastest_stops.empty and "stop_duration_seconds" in fastest_stops.columns
+        else None
+    )
+    m1.metric("Filtered Pit-Lane Records", total_records)
+    m2.metric("Filtered Stationary Stops", total_stationary)
+    m3.metric("Fastest Stationary Stop", format_decimal(fastest_time, 3, " s"))
 
-        col1, col2, col3 = st.columns(3)
+    fastest_tab, stint_tab, race_tab, context_tab = st.tabs(
+        ["Fastest Stationary Stops", "Longest Valid Stints", "Pit Stops by Race", "Strategy & Weather Context"]
+    )
 
-        total_records = (
-            int(pit_stops_per_race["total_pit_records"].sum())
-            if not pit_stops_per_race.empty
-            else 0
-        )
-
-        total_stationary = (
-            int(
-                pit_stops_per_race[
-                    "measured_stationary_stops"
-                ].sum()
-            )
-            if not pit_stops_per_race.empty
-            else 0
-        )
-
-        fastest_time = (
-            fastest_stops["stop_duration_seconds"].min()
-            if not fastest_stops.empty
-            else None
-        )
-
-        col1.metric("Total Pit Records", total_records)
-        col2.metric("Measured Stationary Stops", total_stationary)
-        col3.metric(
-            "Fastest Stationary Stop",
-            f"{fastest_time:.2f} sec"
-            if fastest_time is not None
-            else "N/A",
-        )
-
-        st.divider()
-
-        # Tabs for the three leaderboards
-        fastest_tab, stint_tab, race_tab = st.tabs(
-            [
-                "Fastest Pit Stops",
-                "Longest Tyre Stints",
-                "Pit Stops by Race",
-            ]
-        )
-
-        # 1. Fastest stationary pit stops
-        with fastest_tab:
-            st.subheader("Fastest Stationary Pit Stops")
-
-            if fastest_stops.empty:
-                st.info("No stationary pit stop records available.")
-
-            else:
-                display_fastest = fastest_stops.copy()
-
-                display_fastest.insert(
-                    0,
-                    "Rank",
-                    range(1, len(display_fastest) + 1),
-                )
-
-                st.dataframe(
-                    display_fastest,
-                    use_container_width=True,
-                    hide_index=True,
-                )
-
-                chart = px.bar(
-                    fastest_stops.sort_values(
-                        "stop_duration_seconds",
-                        ascending=True,
-                    ),
-                    x="driver_name",
-                    y="stop_duration_seconds",
-                    color="team_name",
-                    hover_data=[
+    with fastest_tab:
+        st.subheader("Fastest Stationary Pit Stops")
+        if fastest_stops.empty:
+            st.info("No stationary pit-stop records match the selected filters.")
+        else:
+            disp_fast = fastest_stops.copy()
+            disp_fast.insert(0, "Rank", range(1, len(disp_fast) + 1))
+            st.dataframe(
+                disp_fast[
+                    [
+                        "Rank",
                         "meeting_name",
-                        "lap_number",
-                        "lane_duration_seconds",
-                    ],
-                    title="Fastest Stationary Pit Stop Times",
-                    labels={
-                        "driver_name": "Driver",
-                        "stop_duration_seconds": "Stop Duration (seconds)",
-                        "team_name": "Team",
-                    },
-                    color_discrete_map=get_team_colors(fastest_stops),
-                )
-
-                st.plotly_chart(
-                    chart,
-                    use_container_width=True,
-                )
-
-        # 2. Longest valid tyre stints
-        with stint_tab:
-            st.subheader("Longest Valid Tyre Stints")
-
-            if longest_stints.empty:
-                st.info("No valid tyre stint records available.")
-
-            else:
-                display_stints = longest_stints.copy()
-
-                display_stints.insert(
-                    0,
-                    "Rank",
-                    range(1, len(display_stints) + 1),
-                )
-
-                st.dataframe(
-                    display_stints,
-                    use_container_width=True,
-                    hide_index=True,
-                )
-
-                chart = px.bar(
-                    longest_stints.sort_values(
-                        "stint_laps",
-                        ascending=False,
-                    ),
-                    x="driver_name",
-                    y="stint_laps",
-                    color="compound",
-                    hover_data=[
-                        "meeting_name",
+                        "driver_name",
                         "team_name",
+                        "lap_number",
+                        "stop_duration_seconds",
+                        "lane_duration_seconds",
+                    ]
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+            chart = px.bar(
+                disp_fast.sort_values("stop_duration_seconds", ascending=True),
+                x="stop_duration_seconds",
+                y="driver_name",
+                orientation="h",
+                color="team_name",
+                color_discrete_map=build_team_color_map(disp_fast),
+                hover_data=["meeting_name", "lap_number", "lane_duration_seconds"],
+                title="Fastest Stationary Box Times (seconds)",
+                labels={
+                    "driver_name": "Driver",
+                    "stop_duration_seconds": "Stationary Stop (seconds)",
+                    "team_name": "Team",
+                },
+            )
+            chart.update_yaxes(autorange="reversed")
+            st.plotly_chart(chart, width="stretch")
+
+    with stint_tab:
+        st.subheader("Longest Valid Tyre Stints")
+        if longest_stints.empty:
+            st.info("No valid tyre stints match the selected filters.")
+        else:
+            disp_stint = longest_stints.copy()
+            disp_stint.insert(0, "Rank", range(1, len(disp_stint) + 1))
+            st.dataframe(
+                disp_stint[
+                    [
+                        "Rank",
+                        "meeting_name",
+                        "driver_name",
+                        "team_name",
+                        "compound",
                         "stint_number",
                         "lap_start",
                         "lap_end",
-                    ],
-                    title="Longest Tyre Stints by Driver",
-                    labels={
-                        "driver_name": "Driver",
-                        "stint_laps": "Stint Length (laps)",
-                        "compound": "Tyre Compound",
-                    },
-                )
+                        "stint_laps",
+                        "tyre_age_at_start",
+                    ]
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+            chart = px.bar(
+                disp_stint.sort_values("stint_laps", ascending=False),
+                x="stint_laps",
+                y="driver_name",
+                orientation="h",
+                color="compound",
+                color_discrete_map=COMPOUND_COLORS,
+                hover_data=["meeting_name", "team_name", "lap_start", "lap_end"],
+                title="Longest Valid Tyre Stints (laps)",
+                labels={"driver_name": "Driver", "stint_laps": "Stint Length (laps)", "compound": "Compound"},
+            )
+            chart.update_yaxes(autorange="reversed")
+            st.plotly_chart(chart, width="stretch")
 
-                st.plotly_chart(
-                    chart,
-                    use_container_width=True,
-                )
+    with race_tab:
+        st.subheader("Pit Stop Activity by Grand Prix")
+        if pit_stops_per_race.empty:
+            st.info("No race pit-stop totals match the selected filters.")
+        else:
+            st.dataframe(
+                pit_stops_per_race[
+                    ["round_number", "meeting_name", "country_name", "total_pit_records", "measured_stationary_stops"]
+                ],
+                width="stretch",
+                hide_index=True,
+            )
+            melted = pit_stops_per_race.sort_values("round_number").melt(
+                id_vars=["meeting_name"],
+                value_vars=["total_pit_records", "measured_stationary_stops"],
+                var_name="stop_metric",
+                value_name="count",
+            )
+            melted["stop_metric"] = melted["stop_metric"].replace(
+                {
+                    "total_pit_records": "Total Pit-Lane Records",
+                    "measured_stationary_stops": "Measured Stationary Stops",
+                }
+            )
+            race_chart = px.bar(
+                melted,
+                x="meeting_name",
+                y="count",
+                color="stop_metric",
+                barmode="group",
+                title="Pit-Lane Records vs. Stationary Stops by Grand Prix",
+                labels={"meeting_name": "Grand Prix", "count": "Count", "stop_metric": "Metric"},
+            )
+            race_chart.update_xaxes(tickangle=-35)
+            st.plotly_chart(race_chart, width="stretch")
 
-        # 3. Pit stop activity by race
-        with race_tab:
-            st.subheader("Pit Stop Records by Grand Prix")
+    with context_tab:
+        st.subheader("Observational Strategy & Weather Comparisons (Season-Wide)")
+        st.caption(
+            "These season-wide comparisons are observational only and include sample sizes; they do not imply causation."
+        )
+        try:
+            q21 = run_numbered_query(21)
+            q25 = run_numbered_query(25)
+            q26 = run_numbered_query(26)
+        except Exception:
+            render_friendly_db_error("Strategy & Weather Context")
+            return
 
-            if pit_stops_per_race.empty:
-                st.info("No pit stop records available.")
+        c1, c2 = st.columns(2)
+        with c1:
+            st.markdown("**Stop-Count Strategy vs. Average Classified Position (Q21)**")
+            st.dataframe(q21, width="stretch", hide_index=True)
+        with c2:
+            st.markdown("**Wet vs. Dry Races Pit-Stop Comparison (Q25)**")
+            st.dataframe(q25, width="stretch", hide_index=True)
 
-            else:
-                race_data = pit_stops_per_race.sort_values(
-                    "round_number"
-                ).copy()
+        st.markdown("**Pit Stops by Track Temperature Band (Q26)**")
+        st.dataframe(q26, width="stretch", hide_index=True)
 
-                st.dataframe(
-                    race_data,
-                    use_container_width=True,
-                    hide_index=True,
-                )
-
-                chart = px.bar(
-                    race_data,
-                    x="meeting_name",
-                    y="total_pit_records",
-                    hover_data=[
-                        "country_name",
-                        "measured_stationary_stops",
-                    ],
-                    title="Total Pit Records by Grand Prix",
-                    labels={
-                        "meeting_name": "Grand Prix",
-                        "total_pit_records": "Total Pit Records",
-                    },
-                )
-
-                chart.update_xaxes(tickangle=-45)
-
-                st.plotly_chart(
-                    chart,
-                    use_container_width=True,
-                )
-
-                comparison_chart = px.bar(
-                    race_data,
-                    x="meeting_name",
-                    y="measured_stationary_stops",
-                    title="Measured Stationary Stops by Grand Prix",
-                    labels={
-                        "meeting_name": "Grand Prix",
-                        "measured_stationary_stops": (
-                            "Measured Stationary Stops"
-                        ),
-                    },
-                )
-
-                comparison_chart.update_xaxes(tickangle=-45)
-
-                st.plotly_chart(
-                    comparison_chart,
-                    use_container_width=True,
-                )
-
-    except Exception as error:
-        st.error("Unable to load Pit Wall Leaderboards data.")
-        st.exception(error)
+    render_methodology_footer()
 
 
 if __name__ == "__main__":
