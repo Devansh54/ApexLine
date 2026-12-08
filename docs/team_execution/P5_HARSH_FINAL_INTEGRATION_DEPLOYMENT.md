@@ -8,6 +8,20 @@
 
 ---
 
+> **IMPORTANT STATUS UPDATE — DEF-001 & DEF-002 ALREADY FIXED BY DEVANSH**
+>
+> The following two defects have already been fixed by **Devansh** and are present on `main`:
+> - **DEF-001 – SQL views missing after pipeline execution:** Devansh updated `src/database/pipeline.py` so `run_p2_pipeline()` automatically applies `sql/views.sql` and verifies that all required SQL views exist after loading tables and data.
+> - **DEF-002 – Intermediate tyre label contrast:** Devansh updated `app/components/charts.py` by changing the `INTERMEDIATE` compound bar label text colour to dark `#111827` for high contrast against `#39B54A`.
+>
+> **Mandatory Rules for Harsh Regarding These Fixes:**
+> - Treat both fixes as **Devansh's completed work**.
+> - **Do NOT reimplement, revert, or overwrite** these fixes in `src/database/pipeline.py` or `app/components/charts.py`.
+> - **Verify both fixes** during your P5 integration and regression testing (including fresh-DB view verification and visual/chart label verification).
+> - If any new issue or regression is discovered during verification, **document it in `docs/qa/DEFECT_LOG.md` (and `APEXLINE_ISSUES.md`) and route/communicate it to the appropriate component owner** (`Devansh` for P0–P2, `Mansi` for P3, `Nilakshi` for P4).
+
+---
+
 ## 8.1 Project Overview & Completed Architecture (P0–P4)
 
 **ApexLine** is an end-to-end Formula 1 Data Analytics Platform covering the **2025 Formula 1 season**, transforming historical OpenF1 race data into structured PostgreSQL tables, validated SQL analytics, and an interactive five-page Streamlit + Plotly application.
@@ -36,7 +50,56 @@
 
 ---
 
-## 8.2 Harsh's Exclusive Responsibilities — P5
+## Remaining P5 Responsibilities – Harsh
+
+While `DEF-001` and `DEF-002` have been resolved by Devansh, **Harsh retains full responsibility** for independent verification, system integration testing, regression testing, visual/usability/accessibility checks, UAT coordination, performance verification, Docker/deployment validation, and final release documentation/handover. **Devansh retains final Gate `G5` and project release approval authority.**
+
+### A. Final integration and regression testing
+- Verify Devansh's two fixes (`DEF-001` and `DEF-002`).
+- Rerun targeted tests for both defects (`tests/integration/test_postgres_p2.py` for `DEF-001` and `tests/unit/test_dashboard_pages.py` for `DEF-002`).
+- Rerun PostgreSQL and Streamlit integration tests (`tests/integration/test_analytics_p3.py`, `tests/integration/test_streamlit_p4.py`).
+- Execute the complete P0–P5 regression suite (`pytest`) including `tests/regression/test_e2e_p5.py`.
+- Investigate and document any remaining failures honestly without skipping tests or weakening assertions.
+- Verify the complete end-to-end workflow: `OpenF1 → Python ingestion → Pandas → PostgreSQL → SQL analytics → Streamlit`.
+
+### B. Visual application inspection
+- Inspect all five Streamlit modules (`Season Dashboard`, `Race Explorer`, `Driver Profile`, `Team Comparison`, `Pit Wall Leaderboards`) in the actual running application (`python -m streamlit run app/main.py`).
+- Check layout, navigation, charts, filters, labels, readability, and error states.
+- Verify the corrected `INTERMEDIATE` tyre bar label (`#111827` on `#39B54A`) visually.
+- Capture actual application screenshots and include/reference them in the QA report (never fabricate screenshots).
+- If browser inspection is unavailable in the execution environment, document the limitation honestly and report what was verified via automated `AppTest` / HTTP / Plotly inspection vs. what requires live browser review.
+
+### C. User Acceptance Testing
+- Execute all four scenarios already documented in `docs/qa/E2E_AND_UAT_REPORT.md` (`UAT-01` through `UAT-04`).
+- Evaluate the application from the **F1 enthusiast**, **motorsport data analyst**, and **general user** perspectives.
+- Document steps, expected results, actual results, pass/fail status, and evidence for every scenario.
+- Clearly distinguish automated headless `AppTest` checks from actual human UAT execution.
+- Arrange or explicitly document any outstanding human UAT sign-off required before Gate `G5`.
+
+### D. Performance verification
+- Review the existing cold/warm page-load measurements, SQL `EXPLAIN ANALYZE` timings, filter reruns, and cache-refresh results in `docs/qa/E2E_AND_UAT_REPORT.md`.
+- Confirm that the measurements are reproducible and accurately documented with environment details and method.
+- Repeat measurements only where necessary (e.g., after configuration changes or on the target demo environment).
+
+### E. Docker and deployment readiness
+- Verify `docker-compose.yml` configuration, `apexline-postgres` health checks, `apexline_pgdata` persistent storage, application connectivity, and startup/recovery behaviour (keeping sibling containers `courtiq_postgres` and `pharmasense-db` untouched).
+- Review environment-variable handling (`.env.example`, `.gitignore`, no committed `.env` or secrets), recovery, and troubleshooting instructions.
+- Complete deployment preparation and configuration documentation (`docs/DEPLOYMENT_GUIDE.md`), ensuring local PostgreSQL (`127.0.0.1:5433`) is never exposed publicly.
+- Attempt hosted deployment validation if the required external infrastructure and credentials are available.
+- If external hosting credentials/infrastructure are unavailable, retain **`NOT VERIFIED / BLOCKED`** status in the deployment report—do **not** claim public deployment succeeded.
+
+### F. Final documentation and release handover
+- Maintain the consolidated defect log (`docs/qa/DEFECT_LOG.md` and `APEXLINE_ISSUES.md`).
+- Update the E2E/UAT report (`docs/qa/E2E_AND_UAT_REPORT.md`).
+- Update performance and deployment reports (`docs/qa/E2E_AND_UAT_REPORT.md`, `docs/DEPLOYMENT_GUIDE.md`).
+- Finalize `README.md` and operating/setup instructions.
+- Update the release checklist (`docs/qa/RELEASE_CHECKLIST.md`).
+- Update `docs/team_execution/PROJECT_PHASE_TRACKER.md` (`P5` marked `READY FOR REVIEW`) based strictly on verified results.
+- Prepare the final P5 handover report with test evidence, screenshots (if captured), commit hashes, outstanding limitations, and release readiness for Devansh's final Gate `G5` decision.
+
+---
+
+## 8.2 Harsh's Exclusive Responsibilities — P5 (Detailed Baseline Reference)
 
 Harsh owns **system integration verification, end-to-end QA, UAT coordination, consolidated defect tracking, deployment packaging, and final release documentation**.
 
