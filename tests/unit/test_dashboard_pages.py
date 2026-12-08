@@ -401,6 +401,26 @@ def test_tyre_strategy_chart_builds_horizontal_bars_and_excludes_invalid_ranges(
     assert trace.orientation == "h"
     assert trace.name == "INTERMEDIATE"
     assert trace.marker.color == COMPOUND_COLORS["INTERMEDIATE"]
+    # DEF-002: dark text on bright green INTERMEDIATE bar for WCAG contrast
+    assert trace.textfont.color == "#111827"
+
+    # Verify contrast across SOFT (dark red -> white), MEDIUM/HARD/INTERMEDIATE (bright -> dark)
+    multi_stints = pd.DataFrame(
+        [
+            {"driver_number": 4, "driver_name": "Lando NORRIS", "team_name": "McLaren", "stint_number": 1, "compound": "SOFT", "lap_start": 1, "lap_end": 15, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 4, "driver_name": "Lando NORRIS", "team_name": "McLaren", "stint_number": 2, "compound": "MEDIUM", "lap_start": 16, "lap_end": 35, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 4, "driver_name": "Lando NORRIS", "team_name": "McLaren", "stint_number": 3, "compound": "HARD", "lap_start": 36, "lap_end": 50, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 4, "driver_name": "Lando NORRIS", "team_name": "McLaren", "stint_number": 4, "compound": "INTERMEDIATE", "lap_start": 51, "lap_end": 57, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+        ]
+    )
+    multi_fig, _ = build_tyre_strategy_chart(multi_stints)
+    text_colors_by_compound = {t.name: t.textfont.color for t in multi_fig.data}
+    assert text_colors_by_compound == {
+        "SOFT": "#FFFFFF",
+        "MEDIUM": "#111827",
+        "HARD": "#111827",
+        "INTERMEDIATE": "#111827",
+    }
 
 
 def test_driver_position_chart_handles_empty_or_unclassified() -> None:

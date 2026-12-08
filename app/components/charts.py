@@ -68,7 +68,7 @@ def build_tyre_strategy_chart(
     for compound in compounds_present:
         subset = valid_df.loc[valid_df["compound_clean"] == compound]
         color = COMPOUND_COLORS[compound]
-        text_color = "#111827" if compound in {"HARD", "MEDIUM"} else "#FFFFFF"
+        text_color = "#111827" if compound in {"HARD", "MEDIUM", "INTERMEDIATE"} else "#FFFFFF"
         fig.add_trace(
             go.Bar(
                 name=compound,

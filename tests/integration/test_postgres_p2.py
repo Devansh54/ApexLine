@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
-from sqlalchemy import text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
+from src.analytics.contracts import get_season_summary, get_season_winners
 from src.config import Settings
 from src.database.connection import apply_schema, check_connection, create_db_engine
 from src.database.loader import fetch_table_counts, load_transformed_dataset
+from src.database.pipeline import EXPECTED_SQL_VIEWS, run_p2_pipeline
 from src.ingestion.storage import RawSnapshotStore
 from src.transformation.pipeline import transform_raw_season
 from src.validation.checks import validate_transformed_dataset
@@ -129,3 +133,51 @@ def test_foreign_key_constraint_rejects_orphan_race_result(pg_engine) -> None:
                     """
                 )
             )
+
+
+def test_def001_fresh_database_pipeline_creates_tables_and_views_idempotently(tmp_path) -> None:
+    settings = Settings.from_env()
+    base_url = settings.sqlalchemy_database_url()
+    if isinstance(base_url, str):
+        postgres_url = base_url.rsplit("/", 1)[0] + "/postgres"
+        fresh_url = base_url.rsplit("/", 1)[0] + "/apexline_test_fresh_p5"
+    else:
+        postgres_url = base_url.set(database="postgres")
+        fresh_url = base_url.set(database="apexline_test_fresh_p5")
+
+    admin_engine = create_engine(postgres_url, isolation_level="AUTOCOMMIT")
+    with admin_engine.connect() as conn:
+        conn.execute(text("DROP DATABASE IF EXISTS apexline_test_fresh_p5 WITH (FORCE)"))
+        conn.execute(text("CREATE DATABASE apexline_test_fresh_p5"))
+
+    fresh_settings = replace(
+        settings,
+        database_url=str(fresh_url) if isinstance(base_url, str) else fresh_url.render_as_string(hide_password=False),
+        processed_data_dir=tmp_path / "processed",
+    )
+
+    try:
+        # First execution on completely empty database
+        first_report = run_p2_pipeline(fresh_settings)
+        assert set(first_report["views_verified"]) == EXPECTED_SQL_VIEWS
+
+        # Second execution must remain idempotent without duplicate rows or broken views
+        second_report = run_p2_pipeline(fresh_settings)
+        assert second_report["database_table_counts"]["race_results"] == 479
+        assert second_report["database_table_counts"]["pit_stops"] == 821
+        assert second_report["database_table_counts"]["tyre_stints"] == 1318
+
+        fresh_engine = create_db_engine(fresh_settings)
+        try:
+            existing_views = set(inspect(fresh_engine).get_view_names())
+            assert EXPECTED_SQL_VIEWS.issubset(existing_views)
+            summary = get_season_summary(2025, engine=fresh_engine)
+            winners = get_season_winners(2025, engine=fresh_engine)
+            assert int(summary.iloc[0]["total_races"]) == 24
+            assert len(winners) == 24
+        finally:
+            fresh_engine.dispose()
+    finally:
+        with admin_engine.connect() as conn:
+            conn.execute(text("DROP DATABASE IF EXISTS apexline_test_fresh_p5 WITH (FORCE)"))
+        admin_engine.dispose()

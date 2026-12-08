@@ -39,7 +39,7 @@ Every AI coding agent (or developer) cloning or opening **ApexLine** MUST follow
 | **P2** | Devansh | Transformation, validation and PostgreSQL | `G2` | **COMPLETED** | PostgreSQL 16 (`docker-compose.yml`), `sql/schema.sql`, Pandas ETL, integrity checks, full 2025 dataset loaded (`25 passed` tests). Gate `G2` approved. |
 | **P3** | Mansi | SQL analytics | `G3` | **COMPLETED – G3 APPROVED** | Independent QA review & corrections completed (`sql/views.sql`, `sql/queries.sql` Q01–Q26, `src/analytics/`, `docs/query_catalogue.md`). `43/43` tests passed. Gate `G3` approved. |
 | **P4** | Nilakshi | Streamlit application | `G4` | **COMPLETED – G4 APPROVED** | Integrated PR #3 (`9a9a3c3`), corrected UI/chart/filter/caching/error-handling defects across `app/`, verified `54/54` unit + integration/E2E tests + live Streamlit health `200 ok`. Gate `G4` approved. |
-| **P5** | Harsh | Final integration, testing and deployment | `G5` | **READY TO START** | Read `docs/team_execution/P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md` before starting. |
+| **P5** | Harsh | Final integration, testing and deployment | `G5` | **READY FOR REVIEW** | Resolved `DEF-001` (`src/database/pipeline.py` auto-applies `sql/views.sql`) and `DEF-002` (`INTERMEDIATE` bar label contrast `#111827`); verified E2E, full regression, performance, and Docker/local deployment (`docs/qa/`, `docs/DEPLOYMENT_GUIDE.md`, `APEXLINE_ISSUES.md`, `README.md`). Awaiting final release approval (`G5`) from Devansh. |
 
 > **Governance Rule:** Only **Devansh** (Project Coordinator) may approve stage gates (`G0`–`G5`) and transition a phase from `READY FOR REVIEW` to `COMPLETED` (or `REJECTED / REQUIRES FIXES`).
 
@@ -52,7 +52,7 @@ Every AI coding agent (or developer) cloning or opening **ApexLine** MUST follow
 | **P0–P2** | Devansh | `docs/reconciliation_and_baseline.md`, `docs/task_dependency_map.md`, `docs/data_dictionary.md` | Completed |
 | **P3** | Mansi | [P3_MANSI_SQL_ANALYTICS.md](P3_MANSI_SQL_ANALYTICS.md) | Completed (`G3` Approved) |
 | **P4** | Nilakshi | [P4_NILAKSHI_STREAMLIT_APPLICATION.md](P4_NILAKSHI_STREAMLIT_APPLICATION.md) | Completed (`G4` Approved) |
-| **P5** | Harsh | [P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md](P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md) | **Created & Active** |
+| **P5** | Harsh | [P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md](P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md) | Completed (`READY FOR REVIEW`) |
 
 ---
 
@@ -111,4 +111,4 @@ At the end of every phase, the executing AI agent **MUST**:
 | `G2` | `P2 -> P3` | Devansh | 2026-12-04 | PostgreSQL 16 (`apexline-postgres` on `127.0.0.1:5433`) healthy, `sql/schema.sql` applied, full 2025 dataset loaded (`0` rejected, `479` results, `821` pit stops, `1,318` stints, `24` weather rows), `25/25` unit + integration tests passed. |
 | `G3` | `P3 -> P4` | Devansh (QA Review) | 2026-12-06 | Reviewed PR #1 (`a88a4b5`), rejected/excluded out-of-scope `dashboard/app.py` from open PR #2, corrected SQL defects (`Q04`, `Q08`–`Q26` & `sql/views.sql`), updated `src/analytics/` contracts & `docs/query_catalogue.md`, verified `43/43` unit + PostgreSQL integration tests (`EXPLAIN ANALYZE` `< 3.1 ms` per query), and prepared `P4_NILAKSHI_STREAMLIT_APPLICATION.md`. |
 | `G4` | `P4 -> P5` | Devansh (QA Review) | 2026-12-08 | Integrated PR #3 (`9a9a3c3`), built `app/components/` (`ui_helpers.py`, `charts.py` horizontal compound-coloured stint timeline), added `@st.cache_data` in `app/data_access/analytics.py`, fixed missing filters (`Race Explorer`, `Team Comparison`, `Pit Wall`), `NaN` guards, and sanitized DB errors; verified `54/54` unit + integration/E2E `AppTest` tests + live Streamlit `/_stcore/health` `200 ok`; prepared `P5_HARSH_FINAL_INTEGRATION_DEPLOYMENT.md`. |
-| `G5` | `P5 -> Release` | *Pending* | — | *Awaiting Harsh's P5 integration/UAT/deployment verification and final release sign-off.* |
+| `G5` | `P5 -> Release` | *Pending* | — | *P5 deliverables submitted (`READY FOR REVIEW`): `DEF-001` & `DEF-002` resolved, full `pytest` regression + E2E tests passed, QA/UAT/Deployment/README docs complete. Awaiting Devansh's final release sign-off.* |
