@@ -35,6 +35,18 @@ Streamlit + Plotly Application
 
 ---
 
+## Screenshots
+
+Captured from the running application with the 2025 dataset loaded.
+
+| Season Dashboard | Race Explorer (Australian GP tyre strategy) |
+| :---: | :---: |
+| ![Season Dashboard](assets/screenshots/populated/01_season_dashboard.png) | ![Tyre strategy](assets/screenshots/populated/02_race_australia_tyre.png) |
+| **Driver Profile (#30 Lawson)** | **Pit Wall: Strategy & Weather Context** |
+| ![Driver Profile](assets/screenshots/populated/03_driver_30_lawson.png) | ![Pit Wall](assets/screenshots/populated/05_pit_wall_strategy.png) |
+
+---
+
 ## Technology Stack
 
 - **Language & Data Processing:** Python 3.12, Pandas, `requests`, `python-dotenv`
@@ -69,12 +81,23 @@ python -m src.ingestion.extractor
 
 # Transforms, validates, creates schema, loads tables, and applies sql/views.sql automatically
 python -m src.database.pipeline
+
+# Optional read-only check of table counts and views against the 2025 audit figures
+python scripts/verify_2025_load.py
 ```
 
 ### 5. Launch the Streamlit Application
 ```powershell
 python -m streamlit run app/main.py
 ```
+
+> Always start the app with `python -m streamlit run ...`. Plain `streamlit run app/main.py` fails with `ModuleNotFoundError: No module named 'app'` (see `DEF-010`).
+
+**Linux / macOS:** use `cp .env.example .env` and `source .venv/bin/activate` in place of the PowerShell equivalents.
+
+**Without Docker:** create a PostgreSQL 16 database named `apexline` (the integration tests require this name), set `DATABASE_URL` in `.env`, then run the same `pip install`, pipeline, verifier and Streamlit commands.
+
+Environment variables, health checks, hosted-deployment configuration (not deployed) and recovery steps are in the [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md).
 
 ---
 
@@ -97,6 +120,8 @@ pytest
 - [Data Dictionary](docs/data_dictionary.md)
 - [SQL Query Catalogue (`Q01`–`Q26` & 14 Contracts)](docs/query_catalogue.md)
 - [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md)
+- [Docker Fresh-Clone Verification Procedure](docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md)
+- [Human UAT Reviewer Pack](docs/qa/UAT_REVIEWER_PACK.md)
 - [E2E, Regression, UAT & Performance Report](docs/qa/E2E_AND_UAT_REPORT.md)
 - [Defect Log](docs/qa/DEFECT_LOG.md) & [Resolved Issues](APEXLINE_ISSUES.md)
 
