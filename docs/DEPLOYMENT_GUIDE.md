@@ -14,9 +14,9 @@
 
 | Area | Class | Detail |
 |---|---|---|
-| Schema, load, views, 76 tests, app pages, performance | A / C | `docs/qa/E2E_AND_UAT_REPORT.md` sections 8–11; `docs/qa/FINAL_ACCEPTANCE_REPORT.md` |
-| Fresh clone loaded into disposable Docker PostgreSQL 16 | C | Pipeline twice, 16/16 verifier checks, `76/76` tests twice (`DEF-005`–`DEF-012` resolved), restart/outage/persistence verified |
-| Reproducible dependency set (`constraints.txt`) | C | Clean venv `pip install -r requirements.txt -c constraints.txt`, `pip check` (`0` broken), `pip-audit` (`0` CVEs), `76/76` tests (`DEF-007`) |
+| Schema, load, views, 77 tests, app pages, Chrome & performance | A / C | `docs/qa/E2E_AND_UAT_REPORT.md` sections 8–11; `docs/qa/FINAL_ACCEPTANCE_REPORT.md` |
+| Fresh clone loaded into disposable Docker PostgreSQL 16 | C | Pipeline twice, 16/16 verifier checks, `77/77` tests twice (`DEF-005`–`DEF-012` resolved), restart/outage/persistence verified |
+| Reproducible dependency set (`constraints.txt` + direct `Pillow`) | C | Clean venv `pip install -r requirements.txt -c constraints.txt`, `pip check` (`0` broken), `pip-audit` (`0` CVEs), `77/77` tests (`DEF-007`) |
 | Fresh clone of `main` plus the P5 changes loaded into Linux native PostgreSQL 16 | A | Pipeline twice, 16/16 verifier checks, 67 of 67 tests (before `DEF-005` regression addition) |
 | Read-only database role runs all pages; `.streamlit/secrets.toml.example` & secrets check | A | Section 6 (tested natively with git-ignored `.streamlit/secrets.toml`) |
 | `docker-compose.yml` + disposable override (`apexline-postgres-fresh`, `127.0.0.1:5543`) | C | Validated with `docker compose config --quiet`, `--wait` health check, restart, outage recovery, volume persistence |
@@ -82,7 +82,7 @@ Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` work 
 | App can reach the database | Sidebar badge | "Database connected: apexline"; otherwise "Database unavailable" | A / C |
 | Container health | Compose healthcheck `pg_isready -U $POSTGRES_USER -d $POSTGRES_DB` every 5 s, 10 retries, 10 s start period | `docker compose ps` shows `healthy` | C (verified on disposable Docker stack) |
 | Data is complete | `python scripts/verify_2025_load.py` (read-only) | 16 checks PASS, exit 0 | A / C |
-| Full regression | `python -m pytest` | **76 passed** (`0` failed, `0` skipped) across all P0–P5 suites | C (verified twice) |
+| Full regression | `python -m pytest` | **77 passed** (`0` failed, `0` skipped) across all P0–P5 suites | C (verified twice) |
 
 ## 5. Local security
 - PostgreSQL is bound to `127.0.0.1` only (`127.0.0.1:${DB_PORT}:5432`); do not expose it publicly.

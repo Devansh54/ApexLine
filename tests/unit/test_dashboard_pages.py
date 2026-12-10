@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from email.message import Message
 from io import BytesIO
 import ast
 import math
 from pathlib import Path
 import runpy
+import socket
 import sys
+from typing import Any
 import urllib.error
+import urllib.request
 
 import pandas as pd
 from PIL import Image
@@ -35,6 +39,7 @@ from app.components.ui_helpers import (
     format_strategy_comparison_table,
     format_temp_band_pit_table,
     format_weather_condition_pit_table,
+    get_cached_driver_headshot_bytes,
     load_driver_headshot_bytes,
     normalize_hex_color,
 )
@@ -488,62 +493,168 @@ def test_pages_handle_database_error_without_traceback_or_secrets(monkeypatch: p
     assert "apexline-postgres" in app.error[0].value
 
 
-def _valid_png_bytes() -> bytes:
+def _valid_png_bytes(width: int = 4, height: int = 4) -> bytes:
     buf = BytesIO()
-    Image.new("RGB", (4, 4), color=(225, 6, 0)).save(buf, format="PNG")
+    Image.new("RGB", (width, height), color=(225, 6, 0)).save(buf, format="PNG")
     return buf.getvalue()
 
 
-def test_def006_headshot_loader_handles_valid_missing_http_timeout_and_invalid(
+class _FakeHTTPSHandler(urllib.request.HTTPSHandler):
+    """Test handler mimicking urllib HTTPS responses and 302 redirects without real sockets."""
+
+    def __init__(self, routes: dict[str, Any]) -> None:
+        super().__init__()
+        self.routes = routes
+        self.calls: list[str] = []
+
+    def https_open(self, req: urllib.request.Request):  # noqa: ANN201
+        self.calls.append(req.full_url)
+        outcome = self.routes[req.full_url]
+        if isinstance(outcome, Exception):
+            raise outcome
+        status, headers_dict, body = outcome
+        msg = Message()
+        for k, v in headers_dict.items():
+            msg[k] = v
+        resp = urllib.response.addinfourl(BytesIO(body), msg, req.full_url, code=status)
+        resp.msg = "Redirect" if 300 <= status < 400 else "OK"
+        return resp
+
+
+def _mock_public_dns(monkeypatch: pytest.MonkeyPatch, ip: str = "93.184.216.34") -> None:
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, *args, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))],
+    )
+
+
+def test_def006_image_loader_security_allowlist_redirects_limits_and_validation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     png_bytes = _valid_png_bytes()
+    _mock_public_dns(monkeypatch)
 
-    class _FakeResp:
-        def __init__(self, status: int, content_type: str, data: bytes) -> None:
-            self.status = status
-            self.headers = {"Content-Type": content_type}
-            self._data = data
+    # 1. Valid allowed-host image succeeds
+    handler = _FakeHTTPSHandler(
+        {"https://media.formula1.com/ok.png": (200, {"Content-Type": "image/png", "Content-Length": str(len(png_bytes))}, png_bytes)}
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/ok.png", extra_handlers=(handler,)) == png_bytes
 
-        def read(self) -> bytes:
-            return self._data
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args) -> None:
-            return None
-
-    # 1. Missing / invalid URL schemes never attempt network calls
+    # 2. Missing URL variants return None without network IO
     assert load_driver_headshot_bytes(None) is None
     assert load_driver_headshot_bytes("   ") is None
     assert load_driver_headshot_bytes(float("nan")) is None
-    assert load_driver_headshot_bytes("file:///etc/passwd") is None
 
-    # 2. Valid PNG image succeeds
-    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=2.5: _FakeResp(200, "image/png", png_bytes))
-    assert load_driver_headshot_bytes("https://media.formula1.com/test.png") == png_bytes
+    # 3. Invalid schemes, embedded credentials, and non-443 ports rejected before network
+    for bad_url in (
+        "http://media.formula1.com/ok.png",
+        "file:///etc/passwd",
+        "ftp://media.formula1.com/ok.png",
+        "https://user:secret@media.formula1.com/ok.png",
+        "https://media.formula1.com:8443/ok.png",
+    ):
+        assert load_driver_headshot_bytes(bad_url) is None
 
-    # 3. HTTP error returns None cleanly
-    def _raise_http(req, timeout=2.5):
-        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+    # 4. Unapproved hostnames & raw IPs rejected before network
+    assert load_driver_headshot_bytes("https://evil.example/ok.png") is None
+    assert load_driver_headshot_bytes("https://151.101.1.1/ok.png") is None
 
-    monkeypatch.setattr("urllib.request.urlopen", _raise_http)
-    assert load_driver_headshot_bytes("https://media.formula1.com/missing.png") is None
+    # 5. Private / loopback / link-local / IPv4-mapped loopback DNS results blocked
+    for unsafe_ip in ("127.0.0.1", "10.0.0.5", "169.254.169.254", "::1", "::ffff:127.0.0.1"):
+        _mock_public_dns(monkeypatch, ip=unsafe_ip)
+        assert load_driver_headshot_bytes("https://media.formula1.com/ok.png", extra_handlers=(handler,)) is None
 
-    # 4. Timeout returns None cleanly
-    def _raise_timeout(req, timeout=2.5):
-        raise TimeoutError("timed out")
+    # DNS failure fails closed
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *args, **kwargs: (_ for _ in ()).throw(socket.gaierror("fail")))
+    assert load_driver_headshot_bytes("https://media.formula1.com/ok.png", extra_handlers=(handler,)) is None
 
-    monkeypatch.setattr("urllib.request.urlopen", _raise_timeout)
-    assert load_driver_headshot_bytes("https://media.formula1.com/slow.png") is None
+    _mock_public_dns(monkeypatch)
 
-    # 5. Non-image or corrupt response returns None
-    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=2.5: _FakeResp(200, "text/html", b"<html>bad</html>"))
-    assert load_driver_headshot_bytes("https://media.formula1.com/html") is None
+    # 6. Redirect to unapproved hostname or localhost must be blocked without contacting target
+    redirect_evil = _FakeHTTPSHandler(
+        {
+            "https://media.formula1.com/redir_evil.png": (302, {"Location": "https://evil.example/pwn.png"}, b""),
+            "https://evil.example/pwn.png": (200, {"Content-Type": "image/png"}, png_bytes),
+        }
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/redir_evil.png", extra_handlers=(redirect_evil,)) is None
+    assert "https://evil.example/pwn.png" not in redirect_evil.calls
 
-    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=2.5: _FakeResp(200, "image/png", b"not-a-png"))
-    assert load_driver_headshot_bytes("https://media.formula1.com/corrupt.png") is None
+    # 7. Allowed relative/same-host HTTPS redirect succeeds cleanly
+    redirect_ok = _FakeHTTPSHandler(
+        {
+            "https://media.formula1.com/old.png": (302, {"Location": "/v2/new.png"}, b""),
+            "https://media.formula1.com/v2/new.png": (200, {"Content-Type": "image/png"}, png_bytes),
+        }
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/old.png", extra_handlers=(redirect_ok,)) == png_bytes
+
+    # 8. HTTP failure returns None cleanly
+    http_fail = _FakeHTTPSHandler(
+        {"https://media.formula1.com/404.png": urllib.error.HTTPError("https://media.formula1.com/404.png", 404, "Not Found", {}, None)}
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/404.png", extra_handlers=(http_fail,)) is None
+
+    # 9. Request timeout returns None cleanly
+    timeout_handler = _FakeHTTPSHandler({"https://media.formula1.com/slow.png": TimeoutError("timed out")})
+    assert load_driver_headshot_bytes("https://media.formula1.com/slow.png", extra_handlers=(timeout_handler,)) is None
+
+    # 10. Missing Content-Type still succeeds when bytes verify as real image
+    no_ctype = _FakeHTTPSHandler({"https://media.formula1.com/noctype.png": (200, {}, png_bytes)})
+    assert load_driver_headshot_bytes("https://media.formula1.com/noctype.png", extra_handlers=(no_ctype,)) == png_bytes
+
+    # 11. Invalid non-image bytes / HTML Content-Type rejected cleanly
+    html_resp = _FakeHTTPSHandler({"https://media.formula1.com/html": (200, {"Content-Type": "text/html"}, b"<html>bad</html>")})
+    assert load_driver_headshot_bytes("https://media.formula1.com/html", extra_handlers=(html_resp,)) is None
+    garbage_resp = _FakeHTTPSHandler({"https://media.formula1.com/garbage": (200, {}, b"not-an-image")})
+    assert load_driver_headshot_bytes("https://media.formula1.com/garbage", extra_handlers=(garbage_resp,)) is None
+
+    # 12. Corrupt truncated PNG rejected cleanly
+    corrupt_png = _FakeHTTPSHandler({"https://media.formula1.com/corrupt.png": (200, {"Content-Type": "image/png"}, png_bytes[:12])})
+    assert load_driver_headshot_bytes("https://media.formula1.com/corrupt.png", extra_handlers=(corrupt_png,)) is None
+
+    # 13 & 14. Oversized declared Content-Length and spoofed small Content-Length with oversized streamed payload rejected
+    declared_too_big = _FakeHTTPSHandler(
+        {"https://media.formula1.com/big_header.png": (200, {"Content-Type": "image/png", "Content-Length": "999999"}, png_bytes)}
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/big_header.png", max_bytes=128, extra_handlers=(declared_too_big,)) is None
+
+    spoofed_cl_and_stream = _FakeHTTPSHandler(
+        {"https://media.formula1.com/spoof.png": (200, {"Content-Type": "image/png", "Content-Length": "10"}, b"X" * 5000)}
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/spoof.png", max_bytes=200, extra_handlers=(spoofed_cl_and_stream,)) is None
+
+    # 15. Excessive image dimensions (> 2048px wide) rejected before pixel buffer allocation
+    huge_dim_png = _valid_png_bytes(width=2050, height=4)
+    huge_handler = _FakeHTTPSHandler({"https://media.formula1.com/huge.png": (200, {"Content-Type": "image/png"}, huge_dim_png)})
+    assert load_driver_headshot_bytes("https://media.formula1.com/huge.png", extra_handlers=(huge_handler,)) is None
+
+
+def test_def006_cache_reuse_and_clear_triggers_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.components.ui_helpers as ui_helpers
+    import streamlit as st_mod
+
+    png_bytes = _valid_png_bytes()
+    calls: list[str] = []
+
+    def fake_loader(url: Any, timeout: float = 2.5):
+        calls.append(str(url))
+        return None if len(calls) == 1 else png_bytes
+
+    st_mod.cache_data.clear()
+    monkeypatch.setattr(ui_helpers, "load_driver_headshot_bytes", fake_loader)
+
+    # First miss is cached so immediate rerun does not repeat failing network request
+    assert get_cached_driver_headshot_bytes("https://media.formula1.com/cached.png") is None
+    assert get_cached_driver_headshot_bytes("https://media.formula1.com/cached.png") is None
+    assert len(calls) == 1
+
+    # Clearing cache retries and caches successful bytes cleanly
+    st_mod.cache_data.clear()
+    assert get_cached_driver_headshot_bytes("https://media.formula1.com/cached.png") == png_bytes
+    assert get_cached_driver_headshot_bytes("https://media.formula1.com/cached.png") == png_bytes
+    assert len(calls) == 2
 
 
 def test_def006_driver_profile_renders_valid_and_offline_fallback(

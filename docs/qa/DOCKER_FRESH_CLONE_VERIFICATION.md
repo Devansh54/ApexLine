@@ -121,9 +121,9 @@ view v_gp_race_sessions, v_pit_stops_analytics, v_race_results_analytics,
 
 ### Step 10: run the full regression suite (twice for repeatability)
 ```powershell
-python -m pytest --collect-only -q | Select-Object -Last 1   # expect: 76 tests collected
-python -m pytest -q                                          # expect: 76 passed, 0 failed, 0 skipped
-python -m pytest -q                                          # repeat to confirm repeatability (76 passed)
+python -m pytest --collect-only -q | Select-Object -Last 1   # expect: 77 tests collected
+python -m pytest -q                                          # expect: 77 passed, 0 failed, 0 skipped
+python -m pytest -q                                          # repeat to confirm repeatability (77 passed)
 ```
 Record the exact counts. The integration tests create and drop temporary databases inside this disposable container only.
 

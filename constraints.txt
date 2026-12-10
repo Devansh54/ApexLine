@@ -1,4 +1,5 @@
-# Tested, reproducible dependency constraint set for ApexLine on Python 3.12.
+# Tested, reproducible dependency constraint set for ApexLine on Python 3.12 (44 constrained packages).
+# Covers all direct dependencies in requirements.txt (including Pillow>=11.0,<14.0 -> pillow==13.0.0) and transitive deps.
 # Verified clean install via: python -m pip install -r requirements.txt -c constraints.txt
 # Cross-referenced with both Windows 11 (Python 3.12.10) and Linux (Python 3.12.3) QA runs.
 altair==6.4.0

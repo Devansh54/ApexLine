@@ -4,15 +4,29 @@ from __future__ import annotations
 
 import html
 from io import BytesIO
+import ipaddress
 import re
+import socket
 from typing import Any
 import urllib.error
 import urllib.parse
 import urllib.request
+import warnings
 
 import pandas as pd
 from PIL import Image, UnidentifiedImageError
 import streamlit as st
+
+
+# Verified 2025 OpenF1 / F1 media dataset uses https://media.formula1.com exclusively (4.4–13.6 KiB PNGs).
+ALLOWED_HEADSHOT_HOSTS: frozenset[str] = frozenset({"media.formula1.com"})
+# 512 KiB provides ~38x headroom over the largest 2025 driver PNG (13.6 KiB) while blocking large downloads.
+MAX_HEADSHOT_BYTES: int = 512 * 1024
+MAX_HEADSHOT_WIDTH: int = 2048
+MAX_HEADSHOT_HEIGHT: int = 2048
+MAX_HEADSHOT_PIXELS: int = MAX_HEADSHOT_WIDTH * MAX_HEADSHOT_HEIGHT
+MAX_HEADSHOT_REDIRECTS: int = 3
+_HEADSHOT_CHUNK_BYTES: int = 16 * 1024
 
 
 COMPOUND_COLORS: dict[str, str] = {
@@ -204,36 +218,179 @@ def format_temp_band_pit_table(df: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def load_driver_headshot_bytes(url: Any, timeout: float = 2.5) -> bytes | None:
-    """Download and validate a driver headshot image with a bounded timeout."""
-    if url is None or pd.isna(url):
+def _is_public_ip_address(ip_text: str) -> bool:
+    """Return True only when ip_text is a globally routable IP address."""
+    try:
+        ip_obj = ipaddress.ip_address(ip_text.split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        ip_obj = ip_obj.ipv4_mapped
+    return (
+        ip_obj.is_global
+        and not ip_obj.is_private
+        and not ip_obj.is_loopback
+        and not ip_obj.is_link_local
+        and not ip_obj.is_multicast
+        and not ip_obj.is_reserved
+        and not ip_obj.is_unspecified
+    )
+
+
+def _validate_headshot_url(raw_url: Any) -> tuple[str, str, int] | None:
+    """Validate URL scheme, allowlisted host, credentials, and port before any network IO."""
+    if raw_url is None or pd.isna(raw_url):
         return None
-    cleaned = str(url).strip()
-    parsed = urllib.parse.urlparse(cleaned)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+    cleaned = str(raw_url).strip()
+    if not cleaned:
         return None
     try:
+        parsed = urllib.parse.urlparse(cleaned)
+    except ValueError:
+        return None
+
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        return None
+    if parsed.username is not None or parsed.password is not None:
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    if port not in (None, 443):
+        return None
+
+    hostname = (parsed.hostname or "").lower().rstrip(".")
+    if not hostname or hostname not in ALLOWED_HEADSHOT_HOSTS:
+        return None
+    try:
+        ipaddress.ip_address(hostname)
+        return None
+    except ValueError:
+        pass
+    return cleaned, hostname, 443
+
+
+def _verify_safe_resolved_ips(hostname: str, port: int = 443) -> bool:
+    """Resolve hostname via DNS and ensure every address is globally routable (fail closed)."""
+    try:
+        addr_infos = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+    except (socket.gaierror, OSError):
+        return False
+    if not addr_infos:
+        return False
+    ips = [info[4][0] for info in addr_infos if info and len(info) >= 5 and info[4]]
+    return bool(ips) and all(_is_public_ip_address(ip) for ip in ips)
+
+
+class _RestrictedRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Enforce bounded redirects strictly within ALLOWED_HEADSHOT_HOSTS and safe public IPs."""
+
+    def __init__(self, max_redirects: int = MAX_HEADSHOT_REDIRECTS) -> None:
+        self.max_redirects = max_redirects
+        self.redirects_followed = 0
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001, ANN201
+        if code not in (301, 302, 303, 307, 308):
+            raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+        if self.redirects_followed >= self.max_redirects:
+            raise urllib.error.HTTPError(req.full_url, code, "Too many image redirects", headers, fp)
+
+        resolved_target = urllib.parse.urljoin(req.full_url, newurl)
+        validated = _validate_headshot_url(resolved_target)
+        if validated is None:
+            raise urllib.error.HTTPError(req.full_url, code, "Blocked redirect to unapproved URL", headers, fp)
+        clean_target, target_host, target_port = validated
+        if not _verify_safe_resolved_ips(target_host, target_port):
+            raise urllib.error.HTTPError(req.full_url, code, "Blocked redirect to unsafe address", headers, fp)
+
+        self.redirects_followed += 1
+        return super().redirect_request(req, fp, code, msg, headers, clean_target)
+
+
+def _read_bounded_response(response: Any, max_bytes: int = MAX_HEADSHOT_BYTES) -> bytes | None:
+    """Stream an HTTP response safely without downloading beyond max_bytes."""
+    raw_len = response.headers.get("Content-Length") if getattr(response, "headers", None) else None
+    if raw_len is not None:
+        try:
+            declared = int(str(raw_len).strip())
+            if declared <= 0 or declared > max_bytes:
+                return None
+        except ValueError:
+            return None
+
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = response.read(_HEADSHOT_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks) if chunks else None
+
+
+def _validate_image_bytes(data: bytes) -> bytes | None:
+    """Verify image structure and safe dimensions before decoding pixel buffers."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(data)) as img_header:
+                width, height = img_header.size
+                if (
+                    width <= 0
+                    or height <= 0
+                    or width > MAX_HEADSHOT_WIDTH
+                    or height > MAX_HEADSHOT_HEIGHT
+                    or (width * height) > MAX_HEADSHOT_PIXELS
+                ):
+                    return None
+                img_header.verify()
+            with Image.open(BytesIO(data)) as img_body:
+                img_body.load()
+        return data
+    except (Image.DecompressionBombWarning, Image.DecompressionBombError, UnidentifiedImageError, OSError, ValueError):
+        return None
+
+
+def load_driver_headshot_bytes(
+    url: Any,
+    timeout: float = 2.5,
+    *,
+    max_bytes: int = MAX_HEADSHOT_BYTES,
+    extra_handlers: tuple[urllib.request.BaseHandler, ...] = (),
+) -> bytes | None:
+    """Safely download and verify an allowlisted driver headshot image with bounded size and timeout."""
+    validated = _validate_headshot_url(url)
+    if validated is None:
+        return None
+    cleaned, hostname, port = validated
+    if not _verify_safe_resolved_ips(hostname, port):
+        return None
+
+    opener = urllib.request.build_opener(*extra_handlers, _RestrictedRedirectHandler())
+    try:
         req = urllib.request.Request(cleaned, headers={"User-Agent": "ApexLine/1.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        with opener.open(req, timeout=timeout) as response:
             status = getattr(response, "status", 200)
             if status != 200:
                 return None
-            content_type = response.headers.get("Content-Type", "").lower() if response.headers else ""
+            content_type = response.headers.get("Content-Type", "").lower().strip() if response.headers else ""
             if content_type and not content_type.startswith("image/"):
                 return None
-            data = response.read()
+            data = _read_bounded_response(response, max_bytes=max_bytes)
         if not data:
             return None
-        with Image.open(BytesIO(data)) as img:
-            img.verify()
-        return data
+        return _validate_image_bytes(data)
     except (urllib.error.URLError, TimeoutError, UnidentifiedImageError, OSError, ValueError):
         return None
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+@st.cache_data(ttl=3600, max_entries=64, show_spinner=False)
 def get_cached_driver_headshot_bytes(url: str) -> bytes | None:
-    """Cache driver headshot retrieval across Streamlit reruns to avoid repeated network fetches."""
+    """Cache verified headshots (and negative misses) across reruns to avoid repeated network IO."""
     return load_driver_headshot_bytes(url, timeout=2.5)
 
 

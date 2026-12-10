@@ -199,15 +199,13 @@ def main() -> None:
             render_friendly_db_error("Strategy & Weather Context")
             return
 
-        c1, c2 = st.columns(2)
-        with c1:
-            st.markdown("**Stop-Count Strategy vs. Average Classified Position (Q21)**")
-            st.dataframe(format_strategy_comparison_table(q21), width="stretch", hide_index=True)
-            st.caption("Stationary pit stops only (`stop_duration_seconds IS NOT NULL`); observational, not causal.")
-        with c2:
-            st.markdown("**Wet vs. Dry Races Pit-Stop Comparison (Q25)**")
-            st.dataframe(format_weather_condition_pit_table(q25), width="stretch", hide_index=True)
-            st.caption("Race sample sizes `n` reflect wet vs. dry Grand Prix classification (`had_rain` boolean).")
+        st.markdown("**Stop-Count Strategy vs. Average Classified Position (Q21)**")
+        st.dataframe(format_strategy_comparison_table(q21), width="stretch", hide_index=True)
+        st.caption("Stationary pit stops only (`stop_duration_seconds IS NOT NULL`); observational, not causal.")
+
+        st.markdown("**Wet vs. Dry Races Pit-Stop Comparison (Q25)**")
+        st.dataframe(format_weather_condition_pit_table(q25), width="stretch", hide_index=True)
+        st.caption("Race sample sizes `n` reflect wet vs. dry Grand Prix classification (`had_rain` boolean).")
 
         st.markdown("**Pit Stops by Track Temperature Band (Q26)**")
         st.dataframe(format_temp_band_pit_table(q26), width="stretch", hide_index=True)

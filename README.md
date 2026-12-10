@@ -112,7 +112,7 @@ Environment variables, health checks, hosted-deployment configuration (not deplo
 # Offline unit and mocked UI tests
 pytest tests/unit
 
-# Full suite (requires running apexline-postgres with 2025 dataset loaded; 76 tests total)
+# Full suite (requires running apexline-postgres with 2025 dataset loaded; 77 tests total)
 python -m pytest
 ```
 
