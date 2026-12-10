@@ -1,13 +1,13 @@
 # ApexLine: Phase P5 Release Checklist & Gate G5 Readiness
 
 **Phase:** `P5` | **Owner:** Harsh | **Gate Approver:** Devansh | **Updated:** 2026-12-10
-**P5 status:** `READY FOR REVIEW`. G5 is **not** approved; final approval remains with Devansh.
+**P5 status:** `READY FOR FINAL REVIEW`. G5 is **not** approved; final approval remains with Devansh.
 
 **Legend:** **A** = verified natively (Linux, native PostgreSQL 16) | **B** = initial Windows run (2026-12-08) | **C** = verified on Windows 11 Docker Compose fresh clone (2026-12-10) | **D** = pending human reviewers | **E** = blocked
 
 | # | P5 Acceptance Criterion | Status | Class and evidence |
 | :---: | :--- | :--- | :--- |
-| 1 | End-to-end data flow integrates cleanly | **PASS (Docker & Native)** | A (Linux native) + C (Windows Docker fresh clone `abb2849`, pipeline twice, `verify_2025_load.py` `16/16 PASS`). |
+| 1 | End-to-end data flow integrates cleanly | **PASS (Docker & Native)** | A (Linux native) + C (Windows Docker fresh clone at `efc7957` after initial `abb2849`/`2842690` checks: pipeline twice, `verify_2025_load.py` `16/16 PASS`). |
 | 2 | Full regression suite passes with 0 failures | **PASS: 77/77 (twice)** | `77 collected, 77 passed, 0 failed, 0 skipped` (`26.34s` and `25.80s` on Windows 11 with hardened image loader & `DEF-005`–`DEF-012` resolved; also verified on clean Docker acceptance). |
 | 3 | E2E across all 5 pages and filters | **PASS (Docker, Browser & Native)** | Headless Google Chrome Playwright run (`assets/screenshots/final-qa/`), automated `AppTest`, `14/14` SQL contracts, `20/20` real headshots (`HTTP 200` + `#43` SVG fallback), `DEF-008` readable full-width tables, `DEF-009` `0` `1L`/`2L` SVG labels, `DEF-010` both CLI commands (`200 ok`), plus Linux Chromium captures. |
 | 4 | UAT completed with observed evidence | **PARTIAL: human sign-off pending** | A / B / C: automated & Chrome walkthroughs passed (`not` human sign-off). D: `UAT_REVIEWER_PACK.md` updated & ready for human reviewers. |

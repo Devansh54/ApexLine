@@ -1,7 +1,7 @@
 # ApexLine: Deployment, Operations and Verification Guide (P5)
 
 **Deployment status:** local Docker Compose and native PostgreSQL setups are documented. **Public hosted deployment: NOT VERIFIED / BLOCKED.** ApexLine has not been deployed publicly and nothing here claims it has.
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-10
 
 ## 1. Verification status (read this first)
 | Class | Meaning |
@@ -19,7 +19,7 @@
 | Reproducible dependency set (`constraints.txt` + direct `Pillow`) | C | Clean venv `pip install -r requirements.txt -c constraints.txt`, `pip check` (`0` broken), `pip-audit` (`0` CVEs), `77/77` tests (`DEF-007`) |
 | Fresh clone of `main` plus the P5 changes loaded into Linux native PostgreSQL 16 | A | Pipeline twice, 16/16 verifier checks, 67 of 67 tests (before `DEF-005` regression addition) |
 | Read-only database role runs all pages; `.streamlit/secrets.toml.example` & secrets check | A | Section 6 (tested natively with git-ignored `.streamlit/secrets.toml`) |
-| `docker-compose.yml` + disposable override (`apexline-postgres-fresh`, `127.0.0.1:5543`) | C | Validated with `docker compose config --quiet`, `--wait` health check, restart, outage recovery, volume persistence |
+| `docker-compose.yml` + disposable override (`apexline-postgres-final-qa`, `127.0.0.1:5543`) | C | Validated with `docker compose config --quiet`, `--wait` health check, restart, outage recovery, volume persistence |
 | Windows real-time headshot host reachability (`media.formula1.com`) | C | `20/20` non-null driver headshots returned HTTP 200 (`#43` Colapinto has no URL) |
 
 ## 2. Environment variables
@@ -97,7 +97,7 @@ Streamlit Community Cloud (or any container host) plus a managed PostgreSQL 16 w
 ### 6.2 Streamlit app settings
 | Setting | Value |
 |---|---|
-| Repository and branch | `Devansh54/ApexLine`, `main` |
+| Repository and branch | `Devansh54/ApexLine`, `main` *(use `devansh-final-verification` prior to PR #5 merge)* |
 | Main file path | `app/main.py` |
 | Python | 3.12 |
 | Dependencies | `requirements.txt` (repository root) |

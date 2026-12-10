@@ -2,8 +2,10 @@
 
 **Phase:** `P5` — System Integration, QA & Release Verification  
 **QA Coordinator:** Harsh  
-**Date:** 2026-12-08  
+**Date:** 2026-12-08 (historical baseline Sections 1–7); updated through 2026-12-10 (historical Sections 8–10; **final PR #5 state in Section 11** and `docs/qa/FINAL_ACCEPTANCE_REPORT.md`)
 **Environment:** Windows 11, Python 3.12.10, PostgreSQL 16.16 (`apexline-postgres` on `127.0.0.1:5433`), Streamlit 1.56.0, Plotly 6.7.0
+
+> **Reading Note:** Sections **1–10** preserve dated historical verification milestones chronologically (`57/57` -> `55/67` -> `67/67` -> `68/68` tests). **Section 11** (and `docs/qa/FINAL_ACCEPTANCE_REPORT.md`) records the final verified PR #5 baseline (`77/77` tests on commit `efc7957`).
 
 ---
 
@@ -348,7 +350,7 @@ Method: Clean `-c constraints.txt` venv against `apexline-postgres` (`127.0.0.1:
 ## 11. Final Defect Resolution, Security Audit & Repeated Regression (2026-12-10)
 
 Authorized final pass resolved the remaining open items (`DEF-006`, `DEF-008`, `DEF-009`, `DEF-010`), declared direct `Pillow>=11.0,<14.0` in `requirements.txt`, and expanded regression test coverage to **77 tests**:
-- **`DEF-006` (`app/components/ui_helpers.py`, `app/pages/driver_profile.py`):** Hardened `load_driver_headshot_bytes()` with strict `https://media.formula1.com` allowlist, embedded credential/non-443 port/raw-IP rejection, `socket.getaddrinfo()` public-IP SSRF guard, `_RestrictedRedirectHandler` (`<= 3` hops within allowlisted domain & public IPs), bounded `512 KiB` streaming reader (`16 KiB` chunks), `2048×2048` & `DecompressionBombWarning` guards, `@st.cache_data(ttl=3600, max_entries=64)` caching, and `build_driver_avatar_svg()` badge fallback. Verified across 17 deterministic security unit tests + all `20/20` real headshots `HTTP 200`.
+- **`DEF-006` (`app/components/ui_helpers.py`, `app/pages/driver_profile.py`):** Hardened `load_driver_headshot_bytes()` with strict `https://media.formula1.com` allowlist, embedded credential/non-443 port/raw-IP rejection, `socket.getaddrinfo()` public-IP precheck (with residual DNS-rebinding TOCTOU window explicitly documented in `FINAL_ACCEPTANCE_REPORT.md` Section 3.3 rather than claiming absolute SSRF immunity), `_RestrictedRedirectHandler` (`<= 3` hops within allowlisted domain & public IPs), bounded `512 KiB` streaming reader (`16 KiB` chunks), `2048×2048` & `DecompressionBombWarning` guards, `@st.cache_data(ttl=3600, max_entries=64)` caching, and `build_driver_avatar_svg()` badge fallback. Verified across 17 deterministic security unit tests + all `20/20` real headshots `HTTP 200`.
 - **`DEF-008` (`app/components/ui_helpers.py`, `app/pages/pit_wall.py`):** Replaced snake_case SQL column headers across all Pit Wall tables and stacked `Q21`/`Q25`/`Q26` full-width to eliminate desktop horizontal truncation while omitting `band_order` and preserving values and observational caveats.
 - **`DEF-009` (`app/components/charts.py`):** Bar text labels on valid tyre stints now render only when `stint_laps >= 3` while keeping full lap details in `hovertemplate`.
 - **`DEF-010` (`app/main.py`):** Added idempotent `_PROJECT_ROOT` (`Path(__file__).resolve().parents[1]`) resolution before `from app...`. Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` returned HTTP `200 ok` on `/_stcore/health`, and live Playwright Chrome loaded the app directly from plain `streamlit run app/main.py`.

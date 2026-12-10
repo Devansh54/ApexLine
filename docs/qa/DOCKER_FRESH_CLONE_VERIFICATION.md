@@ -1,6 +1,6 @@
 # ApexLine: Docker Compose Fresh-Clone Verification (Windows 11)
 
-**Status: VERIFIED ON WINDOWS 11 DOCKER DESKTOP (2026-12-10).** Executed against the final verification branch on `devansh-final-verification` using disposable resources (`apexline-postgres-final-qa`, `apexline_pgdata_final_qa`, `127.0.0.1:5543`). Native Linux verification results remain separated under Class A.
+**Status: VERIFIED ON WINDOWS 11 DOCKER DESKTOP (2026-12-10).** Executed against commit `efc7957760b05c2ebc973f958761c42606818363` on branch `devansh-final-verification` using disposable resources (`apexline-postgres-final-qa`, `apexline_pgdata_final_qa`, `127.0.0.1:5543`). Native Linux verification results remain separated under Class A in Section 4.
 
 **Who / where:** Devansh, Windows, PowerShell, Docker Desktop running.
 **Goal:** prove that a fresh clone plus the documented steps produces a working ApexLine on Docker Compose.
@@ -16,15 +16,22 @@
 ## 1. Procedure and expected results
 Fill the right-hand column as you go (see section 3).
 
-### Step 1: record the environment and clone
+### Step 1: record the environment, clone `devansh-final-verification`, and check out the tested commit
+
+> **Why `--branch devansh-final-verification` and `efc7957`?** Until **PR #5** merges into `main`, cloning the default `main` branch (`abb2849`) retrieves pre-PR #5 code. Clone `devansh-final-verification` and check out **`efc7957760b05c2ebc973f958761c42606818363`** (`efc7957`), which is the exact application-code, dependency, and test commit verified in clean Docker acceptance. Subsequent commits on `devansh-final-verification` (`a14744c` and final documentation-reconciliation commits) modify QA/documentation markdown files only (`0` changes to `app/`, `src/`, `sql/`, `tests/`, `requirements.txt`, or `constraints.txt`).
+>
+> **After PR #5 merges into `main`:** omit `--branch devansh-final-verification` and `git checkout efc7957...`; run `git clone https://github.com/Devansh54/ApexLine.git ApexLine-fresh` directly on `main` and record `git rev-parse HEAD` before continuing at Step 2.
+
 ```powershell
 docker --version; docker compose version; python --version; git --version
 docker ps -a --format "table {{.Names}}\t{{.Status}}"   # note existing containers, do not touch
 docker volume ls                                         # note apexline_pgdata, do not touch
 cd $env:USERPROFILE\Desktop                              # any empty parent folder
-git clone https://github.com/Devansh54/ApexLine.git ApexLine-fresh
+git clone --branch devansh-final-verification https://github.com/Devansh54/ApexLine.git ApexLine-fresh
 cd ApexLine-fresh
-git log --oneline -1          # RECORD this commit hash (it must include the P5 changes)
+git checkout efc7957760b05c2ebc973f958761c42606818363
+git rev-parse HEAD            # expect: efc7957760b05c2ebc973f958761c42606818363
+git log --oneline -1          # expect: efc7957 Harden driver headshot loader...
 git status --short            # expect: no output
 Test-Path .env                # expect: False
 Test-Path data\raw            # expect: False
@@ -84,10 +91,10 @@ docker exec apexline-postgres-final-qa psql -U apexline_user -d apexline -tAc "s
 ```powershell
 python -m venv .venv; .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt -c constraints.txt
-python -m pip list | Select-String "streamlit|plotly|pandas|SQLAlchemy|psycopg|pytest"   # RECORD versions (DEF-007)
-python -m pip check                                                                       # expect: No broken requirements found.
+python -m pip list | Select-String "streamlit|plotly|pandas|pillow|SQLAlchemy|psycopg|pytest"   # RECORD versions (DEF-007)
+python -m pip check                                                                              # expect: No broken requirements found.
 ```
-Reference constraint versions (`constraints.txt`, Python 3.12): Streamlit 1.68.0, Plotly 6.9.0, pandas 3.1.2, SQLAlchemy 2.1.10, psycopg 3.3.10, pytest 9.2.0.
+Reference constraint versions (`constraints.txt`, Python 3.12): Streamlit 1.68.0, Plotly 6.9.0, pandas 3.1.2, pillow 13.0.0, SQLAlchemy 2.1.10, psycopg 3.3.10, pytest 9.2.0.
 
 ### Step 7: extract the 2025 dataset (no download from OpenF1 needed)
 ```powershell
@@ -182,7 +189,7 @@ Every "expect" line above is met, the commit hash and package versions are recor
 ## 3. Evidence sheet (final clean-commit acceptance completed 2026-12-10)
 | Step | Command run | Expected met? (PASS / FAIL) | Actual output or note |
 |---|---|---|---|
-| 1 | `git clone --branch devansh-final-verification https://github.com/Devansh54/ApexLine.git D:\Coorix\ApexLine-final-acceptance`, commit `efc7957` | **PASS** | Clean clone at `efc7957760b05c2ebc973f958761c42606818363`. |
+| 1 | `git clone --branch devansh-final-verification https://github.com/Devansh54/ApexLine.git D:\Coorix\ApexLine-final-acceptance` + checkout `efc7957` | **PASS** | Clean clone at exact tested code SHA `efc7957760b05c2ebc973f958761c42606818363` (`a14744c` and later doc commits add zero source/test diffs). |
 | 2 | `.env` created on port `5543` | **PASS** | `DB_PORT=5543`, `DB_NAME=apexline`, `DB_USER=apexline_user`, password redacted. |
 | 3 | `docker-compose.override.yml` created | **PASS** | `container_name: apexline-postgres-final-qa`, `name: apexline_pgdata_final_qa`. |
 | 4 | `docker compose config --quiet` | **PASS** | Exit `0`; bound to `127.0.0.1:5543`, volume `apexline_pgdata_final_qa`. |
