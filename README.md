@@ -70,9 +70,12 @@ Copy-Item .env.example .env
 
 ### 3. Install Dependencies & Start PostgreSQL 16
 ```powershell
-pip install -r requirements.txt
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -c constraints.txt
 docker compose up -d --wait
 ```
+> Use `-c constraints.txt` for the verified reproducible Python 3.12 dependency set (`DEF-007`), or omit `-c constraints.txt` to resolve compatible versions from `requirements.txt`.
 
 ### 4. Extract Raw 2025 Data & Load PostgreSQL
 ```powershell

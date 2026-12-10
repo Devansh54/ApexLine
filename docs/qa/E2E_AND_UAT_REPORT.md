@@ -303,4 +303,42 @@ python -m streamlit run app/main.py
 | Docker Compose start-up, health, persistence, restart, fresh clone | Devansh |
 | Human UAT-01 to UAT-04 | Human reviewers, coordinated by Harsh |
 | Hosted deployment | Blocked until infrastructure exists |
-| Keyboard and small-screen checks; Race Explorer team/driver filters; "Refresh Cached Data" button in a browser | Optional, not done |
+| Keyboard and small-screen checks; Race Explorer team/driver filters; "Refresh Cached Data" button in a browser | Optional, not done (desktop `DevToolsActivePort` unavailable on Windows host) |
+
+---
+
+## 10. Final Verification & Docker Fresh-Clone Audit (Windows 11, 2026-12-10)
+
+Executed against merged `main` (`abb2849`) and branch `devansh-final-verification` on **Windows 11, Python 3.12.10, Docker Desktop (`postgres:16.16`), Streamlit `1.68.0`, Plotly `6.9.0`, Pandas `3.1.2`, SQLAlchemy `2.1.10`, `psycopg 3.3.10`, `pytest 9.2.0`** (installed in a clean venv via `python -m pip install -r requirements.txt -c constraints.txt`, `pip check` exit `0`).
+
+### 10.1 Docker Fresh-Clone Verification (Class C)
+- Verified `D:\Coorix\ApexLine-final-verification` against disposable `apexline-postgres-fresh` (`127.0.0.1:5543`, volume `apexline_pgdata_fresh`).
+- Staged `125` raw files (`2,176,472` bytes), ran `python -m src.database.pipeline` twice (exit `0`), verified `scripts/verify_2025_load.py` (`16/16 PASS`, `702` stationary stops, `9` invalid stints, `5/5` views).
+- Verified `/_stcore/health` (`200 ok`), container restart recovery, database outage friendly error handling (password redacted), volume persistence across `docker compose down` / `up -d --wait`, and clean teardown deleting only `apexline_pgdata_fresh` while leaving `apexline-postgres`, `apexline_pgdata`, `courtiq_postgres`, and `pharmasense-db` untouched (`DOCKER_FRESH_CLONE_VERIFICATION.md`).
+
+### 10.2 Regression & Defect Verification
+- Initial `main` (`abb2849`) run on port `5543` uncovered **DEF-012** (`test_sqlalchemy_url_handles_special_password_characters` failed `5543 != 5433` due to env bleed from integration `.env` load). Fixed in `tests/unit/test_transformation_and_validation.py`.
+- Resolved **DEF-005** in `tests/regression/test_e2e_p5.py`: `_require_populated_season_for_perf()` enforces populated counts (`24` / `479` / `821`), clears caches before cold runs, logs environment/timings, and is verified by `test_def005_performance_guard_rejects_empty_and_unavailable_db`.
+- Resolved **DEF-007** by adding verified Python 3.12 `constraints.txt`.
+- Reproduced **DEF-010** (`ModuleNotFoundError: No module named 'app'` under plain `sys.path`), verified canonical `python -m streamlit run app/main.py` works cleanly.
+- Checked **DEF-006** on networked Windows: `20/20` non-null `headshot_url` entries from `media.formula1.com` returned `HTTP 200` (`#43` Franco Colapinto has no URL).
+- Confirmed **DEF-008** (raw snake_case columns in `pit_wall.py` Q21/Q25/Q26 & leaderboards) and **DEF-009** (`56` short stints `<= 2` laps in Australia GP) and routed minimal fix proposals to Nilakshi without altering `app/`.
+- **Clean-venv full regression (`pytest -q` on `-c constraints.txt`):** **68 passed, 0 failed, 0 skipped** (`33.84s`).
+- Live Chrome DevTools inspection (`DevToolsActivePort`) was unavailable on the Windows host, so Windows interactive browser screenshots/keyboard checks were not performed; automated `AppTest`, `14/14` contract checks, and live HTTP checks verified runtime behaviour.
+
+### 10.3 Repeated Populated Performance & SQL Timings (Windows 11, Class C)
+Method: Clean `-c constraints.txt` venv against `apexline-postgres` (`127.0.0.1:5433`), `5` cycles of (`cache_data.clear()` + `cache_resource.clear()` -> `1` cold `AppTest` render + `5` warm renders = `5` cold & `25` warm per page); `5` runs per SQL query (`EXPLAIN ANALYZE`, median & range).
+
+| Page / Target | Cold Median (min–max) ms | Warm Median (min–max) ms |
+|---|---:|---:|
+| Season Dashboard | 279.3 (150.6–580.7) | 168.3 (103.9–268.9) |
+| Race Explorer | 485.4 (408.9–508.4) | 352.4 (286.7–471.0) |
+| Driver Profile | 273.8 (268.6–305.8) | 247.1 (193.0–385.3) |
+| Team Comparison | 401.5 (213.1–445.3) | 355.3 (182.5–446.2) |
+| Pit Wall Leaderboards | 409.0 (362.7–424.5) | 302.8 (247.0–382.5) |
+
+- **Race Explorer Filter Rerun (Monaco, 5 runs):** median `236.0 ms` (`196.3–332.3 ms`)
+- **Race Explorer Cache Refresh (5 runs):** median `392.7 ms` (`324.0–420.3 ms`)
+- **All 26 SQL Queries (`Q01`–`Q26`, 5 runs each):** median `0.034 ms` (`Q02`) to `2.655 ms` (`Q21`), worst single run `2.799 ms`.
+- **All 14 UI Contracts (`src/analytics/contracts.py`):** executed directly against `apexline`, all `14/14` returned expected non-empty row/column schemas.
+- **Human UAT-01 to UAT-04 (`docs/qa/UAT_REVIEWER_PACK.md`):** remains **PENDING human reviewer execution and sign-off**.

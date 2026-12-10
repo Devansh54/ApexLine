@@ -8,20 +8,19 @@
 |---|---|
 | **A. Native** | Verified by Harsh's QA run on Linux with **native PostgreSQL 16** (no Docker) |
 | **B. Reported** | Reported earlier from Devansh's Windows Docker setup; not reproduced by the QA run |
-| **C. Pending: Devansh** | To be done by Devansh with Docker Compose on Windows (`docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`) |
+| **C. Docker (Devansh)** | Verified by Devansh's fresh-clone Docker Compose run on Windows 11 (`docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`) |
 | **D. Pending: humans** | Human UAT (`docs/qa/UAT_REVIEWER_PACK.md`) |
 | **E. Blocked** | Needs infrastructure that does not exist yet |
 
 | Area | Class | Detail |
 |---|---|---|
-| Schema, load, views, 67 tests, app pages, performance | A | `docs/qa/E2E_AND_UAT_REPORT.md` sections 8 and 9 |
-| Fresh clone of `main` plus the P5 patch loaded into a new PostgreSQL 16 instance | A | Pipeline twice, 16/16 verifier checks, 67 of 67 tests |
-| Read-only database role runs all pages; secrets file supplies `DATABASE_URL` | A | Section 6 |
-| `docker-compose.yml` validity | A (config only) | Validated offline with Compose CLI v2.29.7; no containers were started |
-| Container start-up, `--wait` health, named-volume persistence, restart, fresh clone on Docker | C | Not run by QA |
-| Docker results previously reported (section 8) | B | Windows, 2026-12-08 |
-| Human acceptance | D | Not yet done |
-| Public hosting (Streamlit Community Cloud plus managed PostgreSQL) | E | No account, database URL or secrets |
+| Schema, load, views, 68 tests, app pages, performance | A / C | `docs/qa/E2E_AND_UAT_REPORT.md` sections 8–10 |
+| Fresh clone of `main` loaded into disposable Docker PostgreSQL 16 | C | Pipeline twice, 16/16 verifier checks, `68/68` tests after `DEF-012` isolation fix, restart/outage/persistence verified |
+| Reproducible dependency set (`constraints.txt`) | C | Clean venv `pip install -r requirements.txt -c constraints.txt`, `pip check` (`0` broken), `68/68` tests (`DEF-007`) |
+| Fresh clone of `main` plus the P5 changes loaded into Linux native PostgreSQL 16 | A | Pipeline twice, 16/16 verifier checks, 67 of 67 tests (before `DEF-005` regression addition) |
+| Read-only database role runs all pages; `.streamlit/secrets.toml.example` & secrets check | A | Section 6 (tested natively with git-ignored `.streamlit/secrets.toml`) |
+| `docker-compose.yml` + disposable override (`apexline-postgres-fresh`, `127.0.0.1:5543`) | C | Validated with `docker compose config --quiet`, `--wait` health check, restart, outage recovery, volume persistence |
+| Windows real-time headshot host reachability (`media.formula1.com`) | C | `20/20` non-null driver headshots returned HTTP 200 (`#43` Colapinto has no URL) |
 
 ## 2. Environment variables
 Copy `.env.example` to `.env` (git-ignored, never commit it). The application reads `.env` and then the process environment (`src/config.py`).
@@ -42,11 +41,11 @@ Common mistake: the password is stored twice (`DB_PASSWORD` and inside `DATABASE
 
 ## 3. Startup, shutdown and recovery
 
-### 3.1 With Docker Compose (reported working on Windows; fresh-clone check pending, class C)
+### 3.1 With Docker Compose (verified on Windows 11 fresh clone, Class C)
 ```powershell
 Copy-Item .env.example .env        # then set DB_PASSWORD and the matching DATABASE_URL
 docker compose up -d --wait        # PostgreSQL 16; returns when the container is healthy
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt -c constraints.txt
 python -m src.database.pipeline    # schema + load + SQL views; repeatable
 python scripts/verify_2025_load.py # read-only count and view check
 python -m streamlit run app/main.py
@@ -81,9 +80,9 @@ Always start the app with `python -m streamlit run app/main.py`. Plain `streamli
 |---|---|---|---|
 | Streamlit is serving | `GET http://<host>:<port>/_stcore/health` | `200`, body `ok` (does **not** test the database) | A |
 | App can reach the database | Sidebar badge | "Database connected: apexline"; otherwise "Database unavailable" | A |
-| Container health | Compose healthcheck `pg_isready -U $POSTGRES_USER -d $POSTGRES_DB` every 5 s, 10 retries, 10 s start period | `docker compose ps` shows `healthy` | C (config validated, not run) |
-| Data is complete | `python scripts/verify_2025_load.py` (read-only) | 16 checks PASS, exit 0 | A |
-| Full regression | `python -m pytest` | 67 passed | A |
+| Container health | Compose healthcheck `pg_isready -U $POSTGRES_USER -d $POSTGRES_DB` every 5 s, 10 retries, 10 s start period | `docker compose ps` shows `healthy` | C (verified on `apexline-postgres-fresh`) |
+| Data is complete | `python scripts/verify_2025_load.py` (read-only) | 16 checks PASS, exit 0 | A / C |
+| Full regression | `python -m pytest` | 68 passed (Windows + constraints); 67 passed (earlier Linux native) | A / C |
 
 ## 5. Local security
 - PostgreSQL is bound to `127.0.0.1` only (`127.0.0.1:${DB_PORT}:5432`); do not expose it publicly.

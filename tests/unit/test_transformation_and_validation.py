@@ -30,6 +30,8 @@ from tests.fixtures.openf1_samples import SAMPLE_MEETINGS, SAMPLE_SESSIONS
 
 def test_sqlalchemy_url_handles_special_password_characters(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("DB_HOST", raising=False)
+    monkeypatch.delenv("DB_PORT", raising=False)
     monkeypatch.setenv("DB_USER", "apexline_user")
     monkeypatch.setenv("DB_PASSWORD", "p@ss:w/rd#123?!")
     settings = Settings.from_env(env_file=tmp_path / "missing.env", project_root=tmp_path)

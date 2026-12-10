@@ -1,6 +1,6 @@
-# ApexLine: Docker Compose Fresh-Clone Verification (to be run by Devansh)
+# ApexLine: Docker Compose Fresh-Clone Verification (Windows 11)
 
-**Status: NOT YET PERFORMED.** No Docker result exists. The sandbox used for the other P5 work has no Docker, so everything marked "native" elsewhere is **not** Docker evidence and must not be reported as such.
+**Status: VERIFIED ON WINDOWS 11 DOCKER DESKTOP (2026-12-10).** Executed against a fresh clone of `main` (`abb2849`) in `D:\Coorix\ApexLine-final-verification` using the disposable override stack (`apexline-postgres-fresh`, `apexline_pgdata_fresh`, `127.0.0.1:5543`). Native Linux verification results remain separated under Class A.
 
 **Who / where:** Devansh, Windows, PowerShell, Docker Desktop running.
 **Goal:** prove that a fresh clone plus the documented steps produces a working ApexLine on Docker Compose.
@@ -177,24 +177,24 @@ docker ps -a --format "table {{.Names}}\t{{.Status}}"            # expect: your 
 ## 2. Pass criteria
 Every "expect" line above is met, the commit hash and package versions are recorded, and the existing containers and volumes are untouched. Any difference is a finding: record the exact command and output, do not edit data or tests to make it pass, and send it back.
 
-## 3. Evidence sheet (to be completed by Devansh)
+## 3. Evidence sheet (completed 2026-12-10)
 | Step | Command run | Expected met? (PASS / FAIL) | Actual output or note |
 |---|---|---|---|
-| 1 | clone, commit hash: ________ | | |
-| 2 | `.env` created | | |
-| 3 | override created | | |
-| 4 | `docker compose config` | | |
-| 5 | `docker compose up -d --wait`, health | | |
-| 6 | `pip install`, versions | | |
-| 7 | extract, hash, 125 files | | |
-| 8 | pipeline twice | | |
-| 9 | `verify_2025_load.py` | | |
-| 10 | pytest: collected / passed / failed / skipped: ____ / ____ / ____ / ____ | | |
-| 11 | app health and page checks | | |
-| 12 | restart, outage, persistence | | |
-| 13 | cleanup, other containers untouched | | |
+| 1 | `git clone https://github.com/Devansh54/ApexLine.git D:\Coorix\ApexLine-final-verification`, commit `abb2849` | **PASS** | Clean clone at `abb2849`; `.env` `False`; `data\raw` `False`. |
+| 2 | `.env` created on port `5543` | **PASS** | `DB_PORT=5543`, `DB_NAME=apexline`, `DB_USER=apexline_user`, password redacted. |
+| 3 | `docker-compose.override.yml` created | **PASS** | `container_name: apexline-postgres-fresh`, `name: apexline_pgdata_fresh`. |
+| 4 | `docker compose config --quiet` | **PASS** | Exit `0`; bound to `127.0.0.1:5543`, volume `apexline_pgdata_fresh`. |
+| 5 | `docker compose up -d --wait`, `pg_isready`, `select version()` | **PASS** | `apexline-postgres-fresh` `Healthy` (`postgres:16`); `accepting connections`; `PostgreSQL 16.16`. |
+| 6 | Clean `.venv`, `pip install -r requirements.txt`, `pip check` | **PASS** | `No broken requirements found.` Versions: `streamlit 1.68.0`, `plotly 6.9.0`, `pandas 3.1.2`, `SQLAlchemy 2.1.10`, `psycopg 3.3.10`, `pytest 9.2.0` (subsequently pinned in `constraints.txt`). |
+| 7 | Stage verified 2025 raw dataset into `data\raw\year=2025` | **PASS** | `meetings.json` `True`; `125` files / `2,176,472` bytes matched. |
+| 8 | `python -m src.database.pipeline` (run twice) | **PASS** | Both runs exit `0`; `views.sql` auto-applied (`DEF-001`); idempotent counts. |
+| 9 | `python scripts/verify_2025_load.py` | **PASS** | `16 of 16 PASS`, exit `0` (`702` stationary stops, `9` invalid stints, `5/5` views). |
+| 10 | `pytest --collect-only -q` / `pytest -q` | **PASS after `DEF-012` fix** (initial: `66 passed, 1 failed` on `abb2849`) | Initial run hit `DEF-012` (`5543 != 5433` in `test_sqlalchemy_url_handles_special_password_characters`). Fixed env isolation on `devansh-final-verification` + verified `68 passed, 0 failed, 0 skipped` in clean `-c constraints.txt` venv (`33.84s`). |
+| 11 | `python -m streamlit run app/main.py --server.port 8610` health & page checks | **PASS (headless / health + AppTest); desktop Chrome DevTools unavailable** | `/_stcore/health` returned `200 ok`; `AppTest` + HTTP headshot check (`20/20` HTTP 200) verified; Chrome `DevToolsActivePort` not open on host so interactive browser screenshots in Step 11 remain Linux native evidence (`assets/screenshots/populated/`). |
+| 12 | Container restart, stop (`db-down`), recovery, `down` (no `-v`), `up -d --wait` persistence | **PASS** | After restart: `16/16 PASS`. Stopped PG: friendly error (`Unable to load Season Dashboard...`, zero password leak). Started PG: recovered (`24` races, `1.800 s`). After `down` (no `-v`): `apexline_pgdata_fresh` preserved -> `up -d --wait` -> `verify_2025_load.py` `16/16 PASS` without re-loading. |
+| 13 | Verify `apexline_pgdata_fresh`, `docker compose down -v`, inspect volumes & containers | **PASS** | `apexline_pgdata_fresh` deleted; `apexline-postgres` (`Up (healthy)`), `apexline_pgdata`, `courtiq_postgres`, `pharmasense-db` all untouched; clone folder removed. |
 
-**Signed off by:** ____________________  **Date:** ____________
+**Executed by:** Devansh Verification Run (AI-assisted on Windows 11 Docker Desktop)  **Date:** `2026-12-10`  **Devansh Gate G5 Sign-off:** *Pending Devansh review*
 
 ## 4. What has already been checked without Docker (for comparison only)
 | Check | Environment | Result |

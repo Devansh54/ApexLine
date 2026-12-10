@@ -1,7 +1,7 @@
 # ApexLine — Outstanding Issues & Verification Record
 
-**Maintained By:** Harsh (P5 QA & Release Lead)  
-**Last Updated:** 2026-12-08
+**Maintained By:** Harsh (P5 QA & Release Lead) / Reconciled by Devansh Final Verification  
+**Last Updated:** 2026-12-10
 
 ---
 
@@ -44,32 +44,27 @@ In `build_tyre_strategy_chart()` (`app/components/charts.py`), bar text labels u
 ### Verification Evidence
 - **Unit Test:** `tests/unit/test_dashboard_pages.py::test_tyre_strategy_chart_builds_horizontal_bars_and_excludes_invalid_ranges` asserts `INTERMEDIATE` trace uses `textfont.color == "#111827"`, `SOFT` uses `"#FFFFFF"`, and `MEDIUM`/`HARD` use `"#111827"`.
 - **Live Data Plotly Inspection:** Inspected `build_tyre_strategy_chart()` on Round 1 Australian Grand Prix (`session_key=9693`): confirmed 85 `INTERMEDIATE` bars render with `bg=#39B54A` and `textfont=#111827`.
-- **Note on Browser Screenshot:** Live Chrome DevTools visual inspection was blocked because Chrome remote debugging (`DevToolsActivePort`) was not running on the host.
+- **Note on Browser Screenshot:** Visual confirmation on populated data (`02_race_australia_tyre.png`) was captured in Harsh's Linux Chromium 158 QA run and merged in PR #4.
 
 ---
 
 ## DEF-004 — Wrong contrast figures in QA documents
-- **Severity:** Low | **Owner:** Harsh | **Status:** Fixed in the pending patch
-- Corrected `2.49:1` to `2.66:1`, `7.20:1` to `6.66:1`, and removed the "WCAG AAA" claim (`6.66:1` meets AA).
+- **Severity:** Low | **Owner:** Harsh | **Status:** **RESOLVED & MERGED** (`92da3dc` / PR #4 merge `abb2849`)
+- Corrected `2.49:1` to `2.66:1`, `7.20:1` to `6.66:1`, and removed the inaccurate "WCAG AAA" claim (`6.66:1` meets WCAG AA `>= 4.5:1`, below AAA `7.0:1`).
 
-## DEF-005 — Performance test passes without season data
-- **Severity:** Low | **Owner:** Harsh | **Status:** Open
-- `test_p5_all_pages_cold_and_warm_cache_performance` passed on a database with no data, so a pass does not prove real timings. Not changed here.
+## DEF-005 — Performance test previously passed without season data
+- **Severity:** Low | **Owner:** Harsh | **Status:** **RESOLVED & VERIFIED**
+- Fixed in `tests/regression/test_e2e_p5.py`: `_require_populated_season_for_perf()` checks PostgreSQL reachability and enforces `v_gp_race_sessions=24`, `v_race_results_analytics=479`, `v_pit_stops_analytics=821`, failing explicitly on empty or unavailable databases.
+- `test_p5_all_pages_cold_and_warm_cache_performance` clears Streamlit caches prior to each cold render, validates populated metrics, prints the tested runtime environment, and is guarded by `test_def005_performance_guard_rejects_empty_and_unavailable_db` (`3 passed` in `test_e2e_p5.py`).
 
-## Remaining P5 work (see `docs/qa/P5_FINAL_HANDOVER_REPORT.md`)
-Full-data test run, browser inspection with screenshots, human UAT sign-off, Docker fresh-clone run, performance reproduction, push to GitHub. Hosted deployment: `NOT VERIFIED / BLOCKED`.
+## Findings from the populated-data & final verification runs (2026-12-09 to 2026-12-10)
+Full defect details, owners, and formal dispositions are tracked in `docs/qa/DEFECT_LOG.md`:
+- **DEF-006** (Low, Nilakshi — **Open / Deferred**): broken driver headshot icon only when `media.formula1.com` is unreachable (verified `20/20` non-null URLs return `HTTP 200` on networked Windows; `#43` Franco Colapinto has no URL). Offline fallback proposal routed to Nilakshi.
+- **DEF-007** (Low, Devansh — **RESOLVED & VERIFIED**): added Python 3.12 `constraints.txt` pinning the cross-verified dependency set (`streamlit==1.68.0`, `plotly==6.9.0`, `pandas==3.1.2`, `SQLAlchemy==2.1.10`, `psycopg==3.3.10`, `pytest==9.2.0`), verified via clean venv install (`pip check` clean, `68/68` tests passed).
+- **DEF-008** (Low, Nilakshi — **Open, Awaiting Nilakshi / Devansh Decision**): raw SQL column names in Pit Wall tables (`app/pages/pit_wall.py`). Column-mapping proposal routed to Nilakshi.
+- **DEF-009** (Low, Nilakshi — **Open, Awaiting Nilakshi / Devansh Decision**): clipped inside labels on 1-lap tyre stints (`app/components/charts.py`; `56` short stints `<= 2` laps in Australia GP). Guard proposal (`stint_laps >= 3`) routed to Nilakshi.
+- **DEF-010** (Medium, Devansh / Nilakshi — **Open, Workaround Verified**): plain `streamlit run app/main.py` fails with `ModuleNotFoundError: No module named 'app'` (reproduced on clean Windows clone). Canonical `python -m streamlit run app/main.py` and `PYTHONPATH=.` work cleanly; 4-line `sys.path` fix in `app/main.py` routed to Nilakshi / awaiting Devansh authorization before any hosted deployment.
+- **DEF-011** (Low, Devansh — **RESOLVED / MITIGATED & VERIFIED**): disposable `docker-compose.override.yml` (`apexline-postgres-fresh`, `apexline_pgdata_fresh`, `127.0.0.1:5543`) verified end-to-end on Windows Docker Desktop (`DOCKER_FRESH_CLONE_VERIFICATION.md`).
+- **DEF-012** (Low, Devansh — **RESOLVED & VERIFIED**): uncovered during Docker fresh-clone `pytest` on port `5543`: `test_sqlalchemy_url_handles_special_password_characters` failed (`5543 != 5433`) due to unisolated `DB_PORT` env leakage from prior integration tests. Fixed via `monkeypatch.delenv("DB_HOST" / "DB_PORT")` in `tests/unit/test_transformation_and_validation.py`.
 
-## Findings from the populated-data run (2026-12-09)
-All Low severity, all open. Details are in `docs/qa/DEFECT_LOG.md`.
-- **DEF-006** (Nilakshi): broken driver headshot icon when the image host is unreachable. Verify on a networked machine.
-- **DEF-007** (Devansh): `requirements.txt` ranges, not pins; installs resolve to newer packages (tests still pass).
-- **DEF-008** (Nilakshi): raw column names in Pit Wall strategy tables.
-- **DEF-009** (Nilakshi): unreadable labels on one-lap tyre stints.
-
-DEF-001 and DEF-002 are verified on real data. 67 of 67 tests pass with the dataset loaded.
-
-## Findings from the configuration and hosting-readiness checks (2026-12-09)
-- **DEF-010** (Medium, Devansh / Nilakshi): plain `streamlit run app/main.py` fails with `ModuleNotFoundError: No module named 'app'`. `python -m streamlit run app/main.py` and `PYTHONPATH=.` work. Matters for hosts that use the plain command. Not changed in P5.
-- **DEF-011** (Low, Devansh): `docker-compose.yml` hard-codes the container and volume names, so a fresh-clone test on a machine with the real stack collides with it. Mitigated by the override and safety rules in `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`.
-
-Both are logged in `docs/qa/DEFECT_LOG.md`.
+`68 of 68` tests pass with the 2025 dataset loaded. Docker Compose fresh-clone verification passed on Windows; human UAT (`UAT-01` to `UAT-04`) remains pending human reviewer sign-off; hosted deployment remains `NOT VERIFIED / BLOCKED`.
