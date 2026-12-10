@@ -34,14 +34,42 @@
 - **Status:** **RESOLVED & VERIFIED**
 
 ### Root Cause
-In `build_tyre_strategy_chart()` (`app/components/charts.py`), bar text labels used `#111827` only for `{"HARD", "MEDIUM"}` and fell back to `#FFFFFF` for `INTERMEDIATE` (`#39B54A` bright green). White text on `#39B54A` yields a WCAG contrast ratio of `~2.49:1` (below the `4.5:1` AA threshold).
+In `build_tyre_strategy_chart()` (`app/components/charts.py`), bar text labels used `#111827` only for `{"HARD", "MEDIUM"}` and fell back to `#FFFFFF` for `INTERMEDIATE` (`#39B54A` bright green). White text on `#39B54A` yields a WCAG contrast ratio of `~2.66:1` (below the `4.5:1` AA threshold).
 
 ### Fix Applied
 - Updated `app/components/charts.py` to include `"INTERMEDIATE"` in the dark-label set:
   `text_color = "#111827" if compound in {"HARD", "MEDIUM", "INTERMEDIATE"} else "#FFFFFF"`
-- `#111827` text on `#39B54A` yields a `~7.20:1` WCAG AAA contrast ratio while keeping `SOFT` (`#E80020`) and `WET` (`#0072CE`) with `#FFFFFF` text and preserving all chart layouts and colours.
+- `#111827` text on `#39B54A` yields a `~6.66:1` WCAG AA contrast ratio while keeping `SOFT` (`#E80020`) and `WET` (`#0072CE`) with `#FFFFFF` text and preserving all chart layouts and colours.
 
 ### Verification Evidence
 - **Unit Test:** `tests/unit/test_dashboard_pages.py::test_tyre_strategy_chart_builds_horizontal_bars_and_excludes_invalid_ranges` asserts `INTERMEDIATE` trace uses `textfont.color == "#111827"`, `SOFT` uses `"#FFFFFF"`, and `MEDIUM`/`HARD` use `"#111827"`.
 - **Live Data Plotly Inspection:** Inspected `build_tyre_strategy_chart()` on Round 1 Australian Grand Prix (`session_key=9693`): confirmed 85 `INTERMEDIATE` bars render with `bg=#39B54A` and `textfont=#111827`.
 - **Note on Browser Screenshot:** Live Chrome DevTools visual inspection was blocked because Chrome remote debugging (`DevToolsActivePort`) was not running on the host.
+
+---
+
+## DEF-004 — Wrong contrast figures in QA documents
+- **Severity:** Low | **Owner:** Harsh | **Status:** Fixed in the pending patch
+- Corrected `2.49:1` to `2.66:1`, `7.20:1` to `6.66:1`, and removed the "WCAG AAA" claim (`6.66:1` meets AA).
+
+## DEF-005 — Performance test passes without season data
+- **Severity:** Low | **Owner:** Harsh | **Status:** Open
+- `test_p5_all_pages_cold_and_warm_cache_performance` passed on a database with no data, so a pass does not prove real timings. Not changed here.
+
+## Remaining P5 work (see `docs/qa/P5_FINAL_HANDOVER_REPORT.md`)
+Full-data test run, browser inspection with screenshots, human UAT sign-off, Docker fresh-clone run, performance reproduction, push to GitHub. Hosted deployment: `NOT VERIFIED / BLOCKED`.
+
+## Findings from the populated-data run (2026-12-09)
+All Low severity, all open. Details are in `docs/qa/DEFECT_LOG.md`.
+- **DEF-006** (Nilakshi): broken driver headshot icon when the image host is unreachable. Verify on a networked machine.
+- **DEF-007** (Devansh): `requirements.txt` ranges, not pins; installs resolve to newer packages (tests still pass).
+- **DEF-008** (Nilakshi): raw column names in Pit Wall strategy tables.
+- **DEF-009** (Nilakshi): unreadable labels on one-lap tyre stints.
+
+DEF-001 and DEF-002 are verified on real data. 67 of 67 tests pass with the dataset loaded.
+
+## Findings from the configuration and hosting-readiness checks (2026-12-09)
+- **DEF-010** (Medium, Devansh / Nilakshi): plain `streamlit run app/main.py` fails with `ModuleNotFoundError: No module named 'app'`. `python -m streamlit run app/main.py` and `PYTHONPATH=.` work. Matters for hosts that use the plain command. Not changed in P5.
+- **DEF-011** (Low, Devansh): `docker-compose.yml` hard-codes the container and volume names, so a fresh-clone test on a machine with the real stack collides with it. Mitigated by the override and safety rules in `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`.
+
+Both are logged in `docs/qa/DEFECT_LOG.md`.

@@ -36,6 +36,8 @@ Previously reported integration failures occurred when `tests/integration/` exec
 
 ## 3. UAT Scenarios & Verification Status
 
+> **UAT status: PARTIAL – HUMAN SIGN-OFF PENDING.** Results below are automated `AppTest` checks, not human UAT.
+
 > **Human UAT & Browser Notice:** Automated headless `AppTest`, live HTTP (`200 ok`), and Plotly figure inspections passed for all 4 scenarios below. Live Chrome DevTools visual inspection & screenshot capture could not execute because Chrome remote debugging (`DevToolsActivePort`) was not active on the host. **Formal human UAT sign-off by actual end users / Devansh remains pending.**
 
 | Scenario | Persona | Flow Verified | Expected Result | Observed Result (Automated AppTest + Live DB) | Automated Status | Human UAT Status |
@@ -49,7 +51,7 @@ Previously reported integration failures occurred when `tests/integration/` exec
 
 ## 4. Usability & Accessibility Review
 
-- **Contrast (`DEF-002` Fixed):** `INTERMEDIATE` (`#39B54A`) bar labels updated from `#FFFFFF` (`2.49:1`) to `#111827` (`7.20:1`, WCAG AAA). `MEDIUM` (`#F5C518`) and `HARD` (`#D1D5DB`) already use `#111827`; `SOFT` (`#E80020`, `4.66:1`) and `WET` (`#0072CE`, `4.97:1`) use `#FFFFFF`.
+- **Contrast (`DEF-002` Fixed):** `INTERMEDIATE` (`#39B54A`) bar labels updated from `#FFFFFF` (`2.66:1`) to `#111827` (`6.66:1`, WCAG AA). `MEDIUM` (`#F5C518`) and `HARD` (`#D1D5DB`) already use `#111827`; `SOFT` (`#E80020`, `4.72:1`) and `WET` (`#0072CE`, `4.89:1`) use `#FFFFFF`.
 - **Colour Independence:** Team charts include explicit `team_name` labels, axis titles, and legends rather than relying on `team_colour` alone.
 - **Units & Clarity:** Durations labeled in `seconds` (`s`), temperatures in `°C`, humidity in `%`, stint lengths in `laps`; stationary `stop_duration_seconds` separated from `lane_duration_seconds`; observational disclaimers included on Strategy & Weather views.
 - **Error & Empty States:** All 5 pages sanitize DB errors (`render_friendly_db_error`) and render explicit `st.info` / `st.warning` states for empty selections or filtered results.
@@ -73,3 +75,232 @@ Measured via `AppTest` against live `apexline-postgres` (`127.0.0.1:5433`) after
 | Cache Refresh Button | — | 72.2 | `st.cache_data.clear()` + `st.rerun()` |
 
 - **PostgreSQL Query Latency (`EXPLAIN ANALYZE` across `Q01`–`Q26`):** `0.056 ms` min (`Q04`) to `3.018 ms` max (`Q21`), all well below the `3,000 ms` interactive target.
+
+---
+
+## 6. Second-environment check (Linux, no 2025 data), 2026-12-08
+
+Run by an AI assistant for Harsh: Python 3.12.3, native PostgreSQL 16, schema and views applied, no season data (OpenF1 unreachable). Commit `0b4763a` plus `tests/regression/test_p5_resilience.py`.
+
+- `pytest`: **12 failed, 55 passed**. The failures need the 2025 data, so sections 1, 2 and 5 are **not reproduced** here.
+- DEF-001: the pipeline's schema and view steps created all 5 views on a new database, twice (data steps stubbed).
+- DEF-002: `tests/unit/test_dashboard_pages.py` passed (6 tests). Not checked visually.
+- All 5 pages: no uncaught exception on an empty database; with the database down, an error is shown without the test password.
+- `test_p5_all_pages_cold_and_warm_cache_performance` does not assert that data is present, so a pass alone does not show timings with data.
+- Contrast ratios in the QA documents were recalculated and corrected (INTERMEDIATE: 6.66:1, meets AA, not AAA).
+- `/_stcore/health` (`ok`, 200) and clean stop, twice. This only shows the Streamlit server is up; page rendering was checked separately (7.2). `pip check`: no broken requirements.
+- Static review: `docker-compose.yml` binds PostgreSQL to `127.0.0.1` only, uses the named volume `apexline_pgdata`, has a `pg_isready` healthcheck and requires `DB_PASSWORD`. No `.env`, key or credential file is tracked in git.
+- Docker itself, hosted deployment, browser inspection and human UAT: not verified (no Docker, browser or hosting credentials here).
+
+
+---
+
+## 7. Evidence log for the remaining P5 actions (2026-12-08)
+
+### 7.1 What was and was not used (clarification)
+- **PostgreSQL:** a native PostgreSQL 16 server on port 5433 was used in the Linux run. **Docker Compose was not used and no `apexline-postgres` container was started.** "Local startup" in earlier wording means the Streamlit app against that native server.
+- Docker was not available there (`docker: command not found`). Compose start-up, the named volume, container restart and the container health check are **not verified** in that run. The Windows run reported using `apexline-postgres`.
+- A fresh-clone run of the README has **not been done**.
+
+### 7.2 Browser inspection (partial)
+A real headless Chrome 158 (npm `@sparticuz/chromium` with `puppeteer-core`) opened the running app, started with `python -m streamlit run app/main.py`. Without 2025 data, only two states could be inspected. Screenshots are in `assets/screenshots/qa-no-data/` (viewport captures, 1400x900).
+
+| Evidence | Files | Observed |
+|---|---|---|
+| Empty database (schema and views, no rows), all 5 pages reached via sidebar clicks | `empty-db_1…5_*.png` | Every page renders. Titles, filters and sidebar "Database connected" appear. Zero counts and clear info messages ("No race winner records are available.", "No stationary pit-stop records match the selected filters.", etc.). No error popup. |
+| Database unreachable (wrong URL and password), all 5 pages | `db-down_1…5_*.png` | Each page shows a friendly "Unable to load … from PostgreSQL" message. No credentials or DSN visible. |
+| `INTERMEDIATE` label (DEF-002) | `synthetic_chart_in_streamlit_long_names.png`, `synthetic_intermediate_label_check.png` | **Synthetic stints** (not 2025 data) passed to the app's own `build_tyre_strategy_chart` and shown in Streamlit. Dark text on the green bars is clearly readable; SOFT and WET keep white text. Long driver names were not clipped. |
+
+**Not verified (needs the 2025 data):** populated pages, filters (race, team, driver, compound), the real Australia/Monaco/China charts, and the invalid-stint banner. The `INTERMEDIATE` check used synthetic input, so it confirms the fix works but not how it looks on real races.
+
+Notes: browser console showed a blocked telemetry request (`data.streamlit.io`, sandbox network) and 404s on `_stcore/health` and `host-config` when a page was opened by direct URL; neither affected rendering. Full-page captures clip the sidebar edge in headless Chrome, so viewport captures were used. Starting with bare `streamlit run app/main.py` fails with `ModuleNotFoundError: No module named 'app'`; the documented `python -m streamlit run app/main.py` works.
+
+### 7.3 Human UAT sign-off (to be completed by people; steps and recording forms are in `UAT_REVIEWER_PACK.md`)
+| Scenario | Tester / reviewer | Date | Result | Observations | Evidence |
+|---|---|---|---|---|---|
+| UAT-01 | | | | | |
+| UAT-02 | | | | | |
+| UAT-03 | | | | | |
+| UAT-04 | | | | | |
+
+### 7.4 Performance
+Section 5 figures come from the Windows run and were **not reproduced**. Run count and method are not recorded there. Re-run (or state that they stand) on the demo machine with the data loaded.
+
+### 7.5 Hosted deployment
+`NOT VERIFIED / BLOCKED`. Needs: a hosting account, a managed PostgreSQL URL, and Streamlit secrets. None were available.
+
+### 7.6 Data and GitHub
+The OpenF1 API (`api.openf1.org`) and `github.com` push access were not reachable/authorised from the Linux environment, so the 2025 data was not loaded and nothing was pushed.
+
+
+---
+
+## 8. Independent reproduction with the supplied 2025 dataset (Linux, native PostgreSQL 16, no Docker, 2026-12-09)
+
+Run by an AI assistant for Harsh. **Environment:** Linux 6.18 (1 CPU, 4 GB RAM), Python 3.12.3, native PostgreSQL 16 (UTF8) on port 5433, **Docker not used**. Resolved packages: Streamlit 1.68.0, Plotly 6.9.0, pandas 3.1.2, SQLAlchemy 2.1.10, psycopg 3.3.10 (the Windows run used Streamlit 1.56.0 and Plotly 6.7.0; `requirements.txt` only gives ranges). Commit `0b4763a` plus the patch in this change.
+
+### 8.1 Dataset
+| Check | Result |
+|---|---|
+| Archive | `apexline_raw_2025.zip`, SHA-256 `37a2bd1de2c10afdfbb159727b07529ecf58056fd3f27d81aaa4d87bcdf38f45` (no reference hash was supplied, so integrity is not compared) |
+| Extracted to | `data/raw/year=2025/` (no nested folder), Git-ignored |
+| Files | 125 (expected 125); 24 session folders; 2,176,472 bytes |
+| Raw records | drivers 479, results 479, pit 821, stints 1,318, weather 3,760 (all as expected) |
+
+### 8.2 Pipeline and database
+Command: `python -m src.database.pipeline` (about 9.7 s, exit 0; it applied the schema, loaded the data and applied the views).
+
+| Table | Rows | Expected |
+|---|---:|---:|
+| meetings | 25 | 25 |
+| sessions | 123 | 123 |
+| drivers | 21 | 21 |
+| teams | 10 | 10 |
+| session_driver_entries | 479 | 479 |
+| race_results | 479 | 479 |
+| pit_stops | 821 | 821 |
+| tyre_stints | 1,318 | 1,318 |
+| race_weather_summary | 24 | 24 |
+
+All 5 views present: `v_gp_race_sessions`, `v_pit_stops_analytics`, `v_race_results_analytics`, `v_race_weather_analytics`, `v_tyre_stints_analytics`. **DEF-001 verified on real data.**
+
+### 8.3 Regression
+- `python -m pytest --collect-only`: **67 tests collected**.
+- `python -m pytest`: **67 passed, 0 failed, 0 skipped** in 11.0 s (12.2 s wall). This includes the 10 resilience tests. (One `ERROR` log line in the output comes from an intentional simulated-failure test.)
+- Targeted: `test_def001_fresh_database_pipeline_creates_tables_and_views_idempotently`, `test_tyre_strategy_chart_builds_horizontal_bars_and_excludes_invalid_ranges` and `test_q16_to_q22_pit_stop_and_tyre_strategy_queries` passed; integration plus regression plus dashboard unit subset: 34 passed.
+- The 12 failures seen earlier without data are **confirmed data-related**: all pass once the dataset is loaded.
+
+### 8.4 Browser inspection with data (headless Chrome 158, 1400x1500 viewport)
+Screenshots: `assets/screenshots/populated/`. Launched with `python -m streamlit run app/main.py`.
+
+| Page and state | Observed |
+|---|---|
+| Season Dashboard | 24 races, 4 unique winners, 702 stationary stops of 821 records, fastest box stop 1.800 s (Oscar PIASTRI, Qatar GP), pit-lane transit 27.853 s shown separately; winners chart and table render |
+| Race Explorer, Australia | Classification (Norris, Piastri, Verstappen top 3); Pit tab 82 records, 34 stationary, fastest 2.300 s; Weather 15.7 °C air, 18.9 °C track, 78.4 %, wet, 178 observations; Tyre tab shows the invalid-stint banner (5 excluded) and compound-coloured bars |
+| Race Explorer, Monaco / China | Monaco 40 records, 39 stationary, 2.000 s, dry, 160 observations, 4 stints excluded; China 25 records, 24 stationary, 2.100 s, dry, 154 observations |
+| `INTERMEDIATE` label (DEF-002) | **Visually confirmed on real data** (Australia): dark readable text on green bars. 5 + 4 excluded stints in Australia and Monaco |
+| Driver Profile | #30 Liam LAWSON: 24 races, 5 DNF, avg 11.42, 2 teams with transfer notice (Red Bull Racing, Racing Bulls). #22 Yuki TSUNODA: 1 DNF, avg 12.30, 2 teams (Racing Bulls, Red Bull Racing) |
+| Team Comparison | 10 teams, separate podium/top-10 and GP-points charts. Removing all teams shows "Select at least one team above to inspect comparisons." |
+| Pit Wall | Default 821 / 702 / 1.800 s. Race=Monaco plus Team=McLaren gives 4 records, 4 stationary, 2.200 s. Tabs: Fastest, Longest Valid Stints, Pit Stops by Race, Strategy & Weather (sample sizes and a "not causal" note) |
+
+**Not exercised in the browser:** the optional team/driver filters on Race Explorer, the "Refresh Cached Data" button (cache clearing is timed in 8.6), the other 21 races, keyboard navigation and small/mobile viewports.
+
+### 8.5 UAT walkthrough (AGENT-RUN, NOT HUMAN SIGN-OFF)
+These steps were performed by an AI assistant in the real browser. They do **not** count as human UAT.
+
+| Scenario | Persona | Actual result | Agent status | Notes |
+|---|---|---|---|---|
+| UAT-01 | Enthusiast | Winners, Australia, Monaco and China values as in 8.4 | PASS | Matches the expected values in section 3 |
+| UAT-02 | Analyst | #30 and #22 transfers shown; team podiums, top-10 and GP points shown separately; empty selection handled | PASS | |
+| UAT-03 | Analyst | Filters narrow KPIs correctly; stationary box time (1.800 s) and pit-lane transit (27.853 s) shown separately; Q21/Q25/Q26 tables show sample sizes (for example wet 6 races/266 records, dry 18/555) | PASS | |
+| UAT-04 | First-time user | All 5 pages reachable from the sidebar; units shown (s, L, °C, %); empty-database and database-down states are friendly and show no secrets (`qa-no-data/`) | PASS with observations | See DEF-006 to DEF-009 |
+
+**Human UAT sign-off remains PENDING** (table in 7.3).
+
+### 8.6 Performance (reproduced)
+Method: `AppTest` in one Python process; for each page, 5 cycles of (clear `st.cache_data` and `st.cache_resource`, 1 cold render, then 5 warm renders) = 5 cold and 25 warm runs per page. Filter and refresh: 5 runs each. `EXPLAIN ANALYZE` on Q01–Q26 (5 runs each, median). Single CPU, so figures are indicative.
+
+| Page | Cold median (min–max) ms | Warm median (min–max) ms |
+|---|---|---|
+| Season Dashboard | 159.2 (141.4–557.1) | 110.8 (106.2–204.6) |
+| Race Explorer | 266.1 (260.1–342.3) | 230.3 (214.9–326.9) |
+| Driver Profile | 187.8 (158.7–261.7) | 147.5 (136.6–194.8) |
+| Team Comparison | 275.1 (240.1–328.2) | 249.7 (223.5–371.9) |
+| Pit Wall | 258.6 (241.6–347.4) | 186.8 (175.5–277.6) |
+
+- Filter rerun (Race Explorer, switch to Round 8): median 171.5 ms (161.5–191.9).
+- Cache clear plus re-render (Race Explorer): median 261.6 ms (244.7–357.2).
+- SQL: all 26 queries well under the 500 ms test limit; fastest Q02 0.04 ms, slowest Q21 3.80 ms (worst single run 4.16 ms).
+- These differ from the Windows figures in section 5 (for example Season Dashboard 31.9 ms there), which reflects different hardware and run counts. The Windows run did not record its run count. All results are far below the 3 s interactive target.
+
+### 8.7 Observations (logged as Low defects)
+- Driver headshots load from `media.formula1.com`; this sandbox cannot reach it, so a broken-image icon appeared. Verify on a networked machine (DEF-006).
+- `requirements.txt` uses ranges, so a fresh install gets newer packages than the Windows run; all tests still pass (DEF-007).
+- Pit Wall strategy tables show raw column names (`race_sample_size`, `avg_pit_records_per_race`) and need horizontal scrolling (DEF-008).
+- One-lap stints in the tyre chart have unreadable labels (DEF-009).
+- Team lines for Red Bull Racing and Racing Bulls on the driver chart are both blue; legend and markers help, but colour alone is similar.
+
+---
+
+## 9. Verification classification and exact native environment
+
+### 9.1 Classification of every check
+| Class | Meaning |
+|---|---|
+| **A. Native** | Verified in this QA run on Linux with native PostgreSQL 16 (not Docker) |
+| **B. Reported** | Reported earlier from the Windows Docker setup; not reproduced by this run |
+| **C. Pending: Devansh** | Docker Compose fresh-clone verification on Windows (`DOCKER_FRESH_CLONE_VERIFICATION.md`) |
+| **D. Pending: humans** | Human UAT (`UAT_REVIEWER_PACK.md`) |
+| **E. Blocked** | Hosted deployment: no account, managed database URL or secrets |
+
+| Check | Class |
+|---|---|
+| Dataset extraction (125 files), raw record counts | A |
+| Schema, load, idempotent re-run, 9 table counts, 5 views | A |
+| `scripts/verify_2025_load.py` (16 checks) | A |
+| Full regression: 67 collected, 67 passed | A |
+| Browser inspection of all 5 populated pages, no-data and database-down states | A |
+| Performance reproduction | A (single CPU, indicative) |
+| Read-only database role; secrets-file configuration; entry-command behaviour | A |
+| Compose file and disposable override: `docker compose config` only | A (no containers started) |
+| Windows Docker results in `DEPLOYMENT_GUIDE.md` section 8; Windows pytest 57/57 and timings 30.6–1,252.5 ms | B |
+| Container start-up and `--wait` health, volume persistence, restart, fresh clone on Docker | C |
+| Human UAT-01 to UAT-04 sign-off | D |
+| Hosted deployment | E (`NOT VERIFIED / BLOCKED`) |
+
+### 9.2 Exact native environment and commands
+**Machine:** Linux 6.18 x86_64, 1 CPU, 4 GB RAM, Ubuntu 24.04, Python 3.12.3, PostgreSQL 16.16 (Ubuntu package), Streamlit 1.68.0, Plotly 6.9.0, pandas 3.1.2, SQLAlchemy 2.1.10, psycopg 3.3.10, headless Chrome 158.
+
+```bash
+# PostgreSQL 16 instance (separate data directory; port 5434 for the fresh-clone run, 5433 for the working copy)
+apt-get install -y postgresql
+initdb -E UTF8 --locale=C.UTF-8 -D /tmp/pg/f
+pg_ctl -D /tmp/pg/f -o '-p 5434 -k /tmp/pg' -l /tmp/pg/logf start
+psql -h /tmp/pg -p 5434 -c "create user apexline_user password '***' superuser" -c "create database apexline owner apexline_user"
+
+# Fresh clone and patch
+git clone https://github.com/devansh54/apexline.git /tmp/fresh        # HEAD 0b4763a
+cd /tmp/fresh && git apply /tmp/draft.patch                            # applied cleanly
+python -m venv venv && pip install -r requirements.txt
+sed 's#:5433#:5434#g; s/CHANGE_ME/***/g' .env.example > .env          # DB_NAME=apexline, DATABASE_URL port 5434
+
+# Data, load, verify, test
+mkdir -p data/raw && unzip apexline_raw_2025.zip -d data/raw           # 125 files
+python -m src.database.pipeline                                        # run twice
+python scripts/verify_2025_load.py
+python -m pytest
+python -m streamlit run app/main.py
+```
+
+### 9.3 Fresh-clone results (native, class A)
+| Step | Result |
+|---|---|
+| Clone of `main` | `0b4763a`, clean tree, no `.env`, no `data/` folder (as expected) |
+| `git apply` of the P5 patch | Applied cleanly |
+| Extract archive | 125 files |
+| `python -m src.database.pipeline` ×2 | Both completed (exit 0); counts unchanged |
+| `python scripts/verify_2025_load.py` | 16 of 16 PASS, exit 0 |
+| `python -m pytest --collect-only` | 67 tests collected |
+| `python -m pytest` | **67 passed, 0 failed, 0 skipped** in 10.9 s |
+
+**First attempt, explained:** the first fresh-clone run used a database named `apexline_fresh` and gave `64 passed, 3 errors`. The three errors were the intentional guard in `tests/integration/test_postgres_p2.py` that requires the database to be named `apexline`. It was not a defect; the run was repeated on a separate PostgreSQL instance with a database named `apexline`. The Docker procedure therefore keeps `DB_NAME=apexline` and isolates the stack with a different container, volume and port.
+
+### 9.4 Hosting-configuration checks (native, class A)
+| Check | Result |
+|---|---|
+| Role `apexline_ro` (NOSUPERUSER, `SELECT` on all tables) runs all 5 pages via `AppTest` | 0 exceptions, 0 errors on every page |
+| `DELETE FROM pit_stops` as `apexline_ro` | `permission denied for table pit_stops` |
+| `.env` absent; `DATABASE_URL` only in `.streamlit/secrets.toml` (git-ignored); `python -m streamlit run app/main.py` | App connected and rendered the dashboard |
+| Plain `streamlit run app/main.py` | `ModuleNotFoundError: No module named 'app'` (**DEF-010**) |
+| `PYTHONPATH=. streamlit run app/main.py` | Works |
+
+### 9.5 Docker configuration (config only)
+`docker compose config` (Compose CLI v2.29.7, no daemon): a missing `DB_PASSWORD` stops with "required variable DB_PASSWORD is missing a value"; with `DB_PASSWORD` and `DB_PORT=5543` the service is `postgres:16`, bound to `127.0.0.1:5543`, with the pg_isready healthcheck; adding the disposable override changes only the container name (`apexline-postgres-fresh`) and volume (`apexline_pgdata_fresh`). **No container was started.**
+
+### 9.6 Not verified (and who verifies it)
+| Item | Owner |
+|---|---|
+| Docker Compose start-up, health, persistence, restart, fresh clone | Devansh |
+| Human UAT-01 to UAT-04 | Human reviewers, coordinated by Harsh |
+| Hosted deployment | Blocked until infrastructure exists |
+| Keyboard and small-screen checks; Race Explorer team/driver filters; "Refresh Cached Data" button in a browser | Optional, not done |

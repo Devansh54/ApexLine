@@ -1,64 +1,154 @@
-# ApexLine — Docker & Deployment Validation Guide (P5)
+# ApexLine: Deployment, Operations and Verification Guide (P5)
 
-**Environment:** Local Docker PostgreSQL 16 + Python 3.12 Streamlit Runtime  
-**Last Verified:** 2026-12-08
+**Deployment status:** local Docker Compose and native PostgreSQL setups are documented. **Public hosted deployment: NOT VERIFIED / BLOCKED.** ApexLine has not been deployed publicly and nothing here claims it has.
+**Last updated:** 2026-12-09
 
----
+## 1. Verification status (read this first)
+| Class | Meaning |
+|---|---|
+| **A. Native** | Verified by Harsh's QA run on Linux with **native PostgreSQL 16** (no Docker) |
+| **B. Reported** | Reported earlier from Devansh's Windows Docker setup; not reproduced by the QA run |
+| **C. Pending: Devansh** | To be done by Devansh with Docker Compose on Windows (`docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`) |
+| **D. Pending: humans** | Human UAT (`docs/qa/UAT_REVIEWER_PACK.md`) |
+| **E. Blocked** | Needs infrastructure that does not exist yet |
 
-## 1. Local Docker & Database Validation (PASS)
+| Area | Class | Detail |
+|---|---|---|
+| Schema, load, views, 67 tests, app pages, performance | A | `docs/qa/E2E_AND_UAT_REPORT.md` sections 8 and 9 |
+| Fresh clone of `main` plus the P5 patch loaded into a new PostgreSQL 16 instance | A | Pipeline twice, 16/16 verifier checks, 67 of 67 tests |
+| Read-only database role runs all pages; secrets file supplies `DATABASE_URL` | A | Section 6 |
+| `docker-compose.yml` validity | A (config only) | Validated offline with Compose CLI v2.29.7; no containers were started |
+| Container start-up, `--wait` health, named-volume persistence, restart, fresh clone on Docker | C | Not run by QA |
+| Docker results previously reported (section 8) | B | Windows, 2026-12-08 |
+| Human acceptance | D | Not yet done |
+| Public hosting (Streamlit Community Cloud plus managed PostgreSQL) | E | No account, database URL or secrets |
 
-| Check | Command / Target | Observed Result |
+## 2. Environment variables
+Copy `.env.example` to `.env` (git-ignored, never commit it). The application reads `.env` and then the process environment (`src/config.py`).
+
+| Variable | Used by | Required | Default | Notes |
+|---|---|---|---|---|
+| `DATABASE_URL` | App, pipeline, tests | One of `DATABASE_URL` or `DB_USER` + `DB_PASSWORD` | none | `postgresql+psycopg://user:password@host:port/dbname`. Takes precedence over the `DB_*` fields. URL-encode special characters in the password |
+| `DB_HOST` | App fallback | No | `127.0.0.1` | Used only when `DATABASE_URL` is empty |
+| `DB_PORT` | **Compose host port**, app fallback | No | `5433` | Must equal the port in `DATABASE_URL` or the app will not connect to the container |
+| `DB_NAME` | Compose, app fallback | No | `apexline` | Integration tests require `apexline` |
+| `DB_USER` | Compose, app fallback | No | `apexline_user` | |
+| `DB_PASSWORD` | Compose (required), app fallback | Yes for Compose | none | Compose refuses to start without it |
+| `OPENF1_BASE_URL`, `OPENF1_TARGET_YEAR`, `REQUEST_DELAY_SECONDS`, `REQUEST_TIMEOUT_SECONDS`, `OPENF1_MAX_RETRIES`, `OPENF1_BACKOFF_BASE_SECONDS` | Extractor only | No | See `.env.example` | Not needed when the supplied raw snapshots are used |
+| `RAW_DATA_DIR`, `PROCESSED_DATA_DIR` | Extractor, pipeline | No | `data/raw`, `data/processed` | Both are git-ignored |
+| `LOG_LEVEL` | All | No | `INFO` | |
+
+Common mistake: the password is stored twice (`DB_PASSWORD` and inside `DATABASE_URL`) and the port twice (`DB_PORT` and inside `DATABASE_URL`). Keep each pair identical.
+
+## 3. Startup, shutdown and recovery
+
+### 3.1 With Docker Compose (reported working on Windows; fresh-clone check pending, class C)
+```powershell
+Copy-Item .env.example .env        # then set DB_PASSWORD and the matching DATABASE_URL
+docker compose up -d --wait        # PostgreSQL 16; returns when the container is healthy
+python -m pip install -r requirements.txt
+python -m src.database.pipeline    # schema + load + SQL views; repeatable
+python scripts/verify_2025_load.py # read-only count and view check
+python -m streamlit run app/main.py
+```
+Linux/macOS: use `cp .env.example .env` and `source .venv/bin/activate` where relevant.
+
+### 3.2 With native PostgreSQL 16 (verified, class A)
+Create a database named `apexline` and a user, set `DATABASE_URL` in `.env`, then run the same `pip install`, pipeline, verifier and Streamlit commands. The exact commands used in QA are in `E2E_AND_UAT_REPORT.md` section 9.2.
+
+### 3.3 Loading data
+The raw 2025 snapshots are not in Git. Either extract the supplied archive into `data/raw/` (so that `data/raw/year=2025/` exists, 125 files) or run `python -m src.ingestion.extractor` to download them (needs OpenF1 access, about 2.1 s per request).
+
+### 3.4 Stop, restart, recover
+| Action | Command |
+|---|---|
+| Stop the app | `Ctrl+C` in the Streamlit window |
+| Restart the app | Run the Streamlit command again |
+| Stop the database, keep data | `docker compose down` (no `-v`) |
+| Restart the database | `docker compose restart postgres` |
+| Reload data | `python -m src.database.pipeline` (idempotent) |
+| Stale charts | Click **Refresh Cached Data** in the sidebar |
+| Roll back the application | Check out the last verified commit and restart Streamlit |
+| Back up before reloading | `docker exec <container> pg_dump -U apexline_user -Fc apexline > apexline.dump` |
+
+**Danger:** `docker compose down -v` deletes the named data volume.
+
+### 3.5 Entry command (important)
+Always start the app with `python -m streamlit run app/main.py`. Plain `streamlit run app/main.py` fails with `ModuleNotFoundError: No module named 'app'` because the repository root is not on the import path (DEF-010). Setting `PYTHONPATH=.` also works. Both were tested natively.
+
+## 4. Health checks
+| Check | How | Expected | Class |
+|---|---|---|---|
+| Streamlit is serving | `GET http://<host>:<port>/_stcore/health` | `200`, body `ok` (does **not** test the database) | A |
+| App can reach the database | Sidebar badge | "Database connected: apexline"; otherwise "Database unavailable" | A |
+| Container health | Compose healthcheck `pg_isready -U $POSTGRES_USER -d $POSTGRES_DB` every 5 s, 10 retries, 10 s start period | `docker compose ps` shows `healthy` | C (config validated, not run) |
+| Data is complete | `python scripts/verify_2025_load.py` (read-only) | 16 checks PASS, exit 0 | A |
+| Full regression | `python -m pytest` | 67 passed | A |
+
+## 5. Local security
+- PostgreSQL is bound to `127.0.0.1` only (`127.0.0.1:${DB_PORT}:5432`); do not expose it publicly.
+- `.env`, `data/raw/`, `data/processed/` and `.streamlit/secrets.toml` are git-ignored. Never commit credentials.
+- The application shows a generic error message when the database is unreachable, without credentials (checked in the browser).
+
+## 6. Hosted deployment configuration (prepared, NOT deployed)
+
+### 6.1 Target design
+Streamlit Community Cloud (or any container host) plus a managed PostgreSQL 16 with TLS.
+
+### 6.2 Streamlit app settings
+| Setting | Value |
+|---|---|
+| Repository and branch | `Devansh54/ApexLine`, `main` |
+| Main file path | `app/main.py` |
+| Python | 3.12 |
+| Dependencies | `requirements.txt` (repository root) |
+| Secrets | `DATABASE_URL`, using `.streamlit/secrets.toml.example` as the template |
+
+### 6.3 Database: one-time load and read-only runtime role
+Load once from a trusted machine, with a write-capable `DATABASE_URL` pointing to the managed database, then switch the app to a read-only role.
+```sql
+CREATE ROLE apexline_ro LOGIN PASSWORD '<strong-password>' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+GRANT CONNECT ON DATABASE apexline TO apexline_ro;
+GRANT USAGE ON SCHEMA public TO apexline_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO apexline_ro;   -- includes the 5 views
+```
+Use `?sslmode=require` in the hosted `DATABASE_URL`.
+
+### 6.4 What was checked natively (class A), and what was not
+| Check | Result |
+|---|---|
+| Read-only role runs all 5 pages | 0 exceptions, 0 errors (AppTest); `DELETE FROM pit_stops` refused |
+| `DATABASE_URL` supplied only through `.streamlit/secrets.toml`, no `.env` | App connected and rendered the dashboard (started with `python -m streamlit run`) |
+| Plain `streamlit run app/main.py` | **Fails** with `ModuleNotFoundError` (DEF-010) |
+| Plain `streamlit run` with `PYTHONPATH=.` | Works |
+| Not verified | Streamlit Community Cloud behaviour (import path, memory, cold start), managed-database TLS, public URL, resource limits |
+
+### 6.5 Known hosting risk and options (DEF-010)
+Hosts that launch `streamlit run app/main.py` may not put the repository root on the import path. Options: (1) have the owner of `app/main.py` add the repository root to `sys.path` at the top of that file (a small code change, not made in P5); (2) configure the host to run `python -m streamlit run app/main.py` or set `PYTHONPATH`. Re-test on the real host.
+
+### 6.6 Prerequisites checklist
+| Item | Status |
+|---|---|
+| Hosting account (Streamlit Community Cloud or container host) | Not available |
+| Managed PostgreSQL 16 with TLS | Not available |
+| `DATABASE_URL` for the read-only role in the host's secrets | Not available |
+| One-time pipeline run against the managed database | Not done |
+| Public URL and live check | Not done |
+
+**Status: NOT VERIFIED / BLOCKED.** A local Docker or native run is not a public deployment.
+
+## 7. Rollback
+Redeploy the previous verified commit and restart the app. If data must be restored, reload from the last `pg_dump` or rerun `python -m src.database.pipeline` (repeatable).
+
+## 8. Previously reported Windows Docker results (class B)
+Reported on 2026-12-08 from Devansh's Windows setup. Not reproduced by the QA run; the fresh-clone repeat is class C.
+
+| Check | Command / Target | Reported result |
 | :--- | :--- | :--- |
-| Compose Config | `docker compose config --quiet` | Valid (`exit 0`) |
-| Container Health | `docker compose ps` (`apexline-postgres`, `postgres:16`) | `Up (healthy)` |
-| Port Binding | `127.0.0.1:5433->5432/tcp` | Bound strictly to localhost (not publicly exposed) |
-| Persistent Storage | `docker volume inspect apexline_pgdata` | Local named volume `apexline_pgdata` mounted at `/var/lib/postgresql/data` |
-| Sibling Isolation | `docker ps -a` | `courtiq_postgres` and `pharmasense-db` untouched (`Exited`) |
-| Fresh DB Pipeline | `python -m src.database.pipeline` (`DEF-001` verified) | Creates all 10 tables, loads 2025 data idempotently, applies & verifies all 5 `sql/views.sql` views |
-| App Health Probe | `http://127.0.0.1:8505/_stcore/health` | `200 ok` (`ROOT=200`) |
-
----
-
-## 2. Reproducible Setup & Recovery Runbook
-
-1. **Configure `.env` (never commit `.env`):**
-   ```powershell
-   Copy-Item .env.example .env
-   # Set a strong DB_PASSWORD and matching URL-encoded password in DATABASE_URL
-   ```
-2. **Start PostgreSQL 16:**
-   ```powershell
-   docker compose up -d --wait
-   ```
-3. **Install Python dependencies:**
-   ```powershell
-   pip install -r requirements.txt
-   ```
-4. **Extract raw 2025 data (if `data/raw/year=2025/` is not yet present):**
-   ```powershell
-   python -m src.ingestion.extractor
-   ```
-5. **Initialize schema, load 2025 dataset, and apply SQL views:**
-   ```powershell
-   python -m src.database.pipeline
-   ```
-6. **Launch Streamlit application:**
-   ```powershell
-   python -m streamlit run app/main.py
-   ```
-
-### Recovery & Rollback
-- **Database Restart / Recovery:** `docker compose restart postgres` preserves all loaded tables and views on `apexline_pgdata`. Re-running `python -m src.database.pipeline` is idempotent (`ON CONFLICT DO UPDATE` + `DROP VIEW ... CASCADE; CREATE VIEW ...`).
-- **Stale UI Cache:** Click **Refresh Cached Data** in the Streamlit sidebar (`st.cache_data.clear()`).
-- **Application Rollback:** Check out the last tagged/verified commit on `main` and restart Streamlit.
-
----
-
-## 3. Hosted / Public Deployment Status
-
-- **Status:** **NOT VERIFIED / BLOCKED**
-- **Reason:** External managed PostgreSQL (e.g., Neon / Supabase / RDS) and Streamlit hosting credentials/infrastructure are not provisioned in this workspace. Local `apexline-postgres` (`127.0.0.1:5433`) is intentionally localhost-bound and must **not** be exposed directly to the public internet.
-- **Target Deployment Prerequisites (When Provisioned):**
-  1. Managed PostgreSQL 16 instance with TLS (`sslmode=require`) and a least-privilege read-only role for Streamlit runtime.
-  2. Streamlit Community Cloud or container host configured with `DATABASE_URL` in platform secrets (never `.env` in Git).
-  3. One-time execution of `python -m src.database.pipeline` against the managed database before enabling public app traffic.
+| Compose config | `docker compose config --quiet` | Valid (`exit 0`) |
+| Container health | `docker compose ps` (`apexline-postgres`, `postgres:16`) | `Up (healthy)` |
+| Port binding | `127.0.0.1:5433->5432/tcp` | Localhost only |
+| Persistent storage | `docker volume inspect apexline_pgdata` | Named volume mounted at `/var/lib/postgresql/data` |
+| Sibling isolation | `docker ps -a` | `courtiq_postgres` and `pharmasense-db` untouched |
+| Fresh DB pipeline | `python -m src.database.pipeline` | Creates tables, loads 2025 data repeatably, applies and verifies the 5 views |
+| App health probe | `http://127.0.0.1:8505/_stcore/health` | `200 ok` |
