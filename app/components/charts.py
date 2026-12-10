@@ -80,7 +80,9 @@ def build_tyre_strategy_chart(
                     color=color,
                     line=dict(color="#1F2937", width=1),
                 ),
-                text=subset["stint_laps"].astype(str) + "L",
+                text=subset["stint_laps"].map(
+                    lambda laps: f"{int(laps)}L" if pd.notna(laps) and int(laps) >= 3 else ""
+                ),
                 textposition="inside",
                 insidetextanchor="middle",
                 textfont=dict(color=text_color, size=11),

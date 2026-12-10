@@ -8,9 +8,11 @@ import streamlit as st
 
 from app.components.charts import build_driver_position_chart
 from app.components.ui_helpers import (
+    build_driver_avatar_svg,
     build_team_color_map,
     classify_result_status,
     format_decimal,
+    get_cached_driver_headshot_bytes,
     render_friendly_db_error,
     render_methodology_footer,
 )
@@ -43,8 +45,21 @@ def main() -> None:
 
     c1, c2 = st.columns([1, 4])
     with c1:
-        if driver_info.get("headshot_url"):
-            st.image(str(driver_info["headshot_url"]), width=130)
+        raw_url = driver_info.get("headshot_url")
+        cleaned_url = str(raw_url).strip() if raw_url is not None and pd.notna(raw_url) else ""
+        headshot_bytes = get_cached_driver_headshot_bytes(cleaned_url) if cleaned_url else None
+        if headshot_bytes is not None:
+            st.image(headshot_bytes, width=130)
+        else:
+            st.image(
+                build_driver_avatar_svg(
+                    str(driver_info["full_name"]),
+                    driver_info.get("name_acronym"),
+                    driver_number,
+                ),
+                width=130,
+            )
+            st.caption("Official headshot unavailable; showing driver badge.")
     with c2:
         st.subheader(str(driver_info["full_name"]))
         st.write(f"**Car Number:** #{driver_number} | **Code:** {driver_info['name_acronym']}")

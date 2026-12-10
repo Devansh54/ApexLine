@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from io import BytesIO
 import ast
 import math
 from pathlib import Path
+import runpy
 import sys
+import urllib.error
 
 import pandas as pd
+from PIL import Image
 import plotly.graph_objects as go
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -19,11 +23,19 @@ from app.components.charts import (
 )
 from app.components.ui_helpers import (
     COMPOUND_COLORS,
+    build_driver_avatar_svg,
     build_team_color_map,
     classify_result_status,
     format_classification_table,
     format_decimal,
+    format_fastest_stops_table,
+    format_longest_stints_table,
+    format_pit_stops_by_race_table,
     format_pit_stops_table,
+    format_strategy_comparison_table,
+    format_temp_band_pit_table,
+    format_weather_condition_pit_table,
+    load_driver_headshot_bytes,
     normalize_hex_color,
 )
 import app.data_access.analytics as analytics_data_access
@@ -474,3 +486,181 @@ def test_pages_handle_database_error_without_traceback_or_secrets(monkeypatch: p
     assert len(app.error) == 1
     assert "internal_secret_token_xyz" not in app.error[0].value
     assert "apexline-postgres" in app.error[0].value
+
+
+def _valid_png_bytes() -> bytes:
+    buf = BytesIO()
+    Image.new("RGB", (4, 4), color=(225, 6, 0)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_def006_headshot_loader_handles_valid_missing_http_timeout_and_invalid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    png_bytes = _valid_png_bytes()
+
+    class _FakeResp:
+        def __init__(self, status: int, content_type: str, data: bytes) -> None:
+            self.status = status
+            self.headers = {"Content-Type": content_type}
+            self._data = data
+
+        def read(self) -> bytes:
+            return self._data
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> None:
+            return None
+
+    # 1. Missing / invalid URL schemes never attempt network calls
+    assert load_driver_headshot_bytes(None) is None
+    assert load_driver_headshot_bytes("   ") is None
+    assert load_driver_headshot_bytes(float("nan")) is None
+    assert load_driver_headshot_bytes("file:///etc/passwd") is None
+
+    # 2. Valid PNG image succeeds
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=2.5: _FakeResp(200, "image/png", png_bytes))
+    assert load_driver_headshot_bytes("https://media.formula1.com/test.png") == png_bytes
+
+    # 3. HTTP error returns None cleanly
+    def _raise_http(req, timeout=2.5):
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+
+    monkeypatch.setattr("urllib.request.urlopen", _raise_http)
+    assert load_driver_headshot_bytes("https://media.formula1.com/missing.png") is None
+
+    # 4. Timeout returns None cleanly
+    def _raise_timeout(req, timeout=2.5):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr("urllib.request.urlopen", _raise_timeout)
+    assert load_driver_headshot_bytes("https://media.formula1.com/slow.png") is None
+
+    # 5. Non-image or corrupt response returns None
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=2.5: _FakeResp(200, "text/html", b"<html>bad</html>"))
+    assert load_driver_headshot_bytes("https://media.formula1.com/html") is None
+
+    monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=2.5: _FakeResp(200, "image/png", b"not-a-png"))
+    assert load_driver_headshot_bytes("https://media.formula1.com/corrupt.png") is None
+
+
+def test_def006_driver_profile_renders_valid_and_offline_fallback(
+    mock_analytics: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import app.components.ui_helpers as ui_helpers
+    import streamlit as st_mod
+
+    sample = _sample_data_map()
+    sample["get_driver_selector"] = pd.DataFrame(
+        [{"driver_number": 30, "full_name": "Liam LAWSON", "name_acronym": "LAW", "headshot_url": "https://media.formula1.com/lawson.png"}]
+    )
+    monkeypatch.setattr(analytics_data_access, "run_analytics", lambda contract, *args, **kwargs: sample[contract.__name__].copy())
+
+    # Offline / unreachable image host falls back cleanly without breaking page
+    st_mod.cache_data.clear()
+    monkeypatch.setattr(ui_helpers, "get_cached_driver_headshot_bytes", lambda url: None)
+    offline_app = _run_page("driver_profile.py")
+    assert not offline_app.exception
+    assert not offline_app.error
+    assert any("headshot unavailable" in c.value.lower() for c in offline_app.caption)
+
+    # Reachable headshot omits fallback caption
+    st_mod.cache_data.clear()
+    monkeypatch.setattr(ui_helpers, "get_cached_driver_headshot_bytes", lambda url: _valid_png_bytes())
+    online_app = _run_page("driver_profile.py")
+    assert not online_app.exception
+    assert not online_app.error
+    assert not any("headshot unavailable" in c.value.lower() for c in online_app.caption)
+
+    svg = build_driver_avatar_svg("Franco COLAPINTO", None, 43)
+    assert "<svg" in svg and "#43" in svg and "FC" in svg
+    escaped_svg = build_driver_avatar_svg("Test", "<X>", 99)
+    assert "&lt;X&gt;" in escaped_svg and "<X>" not in escaped_svg
+
+
+def test_def008_pit_wall_table_formatters_replace_raw_columns_and_preserve_values() -> None:
+    sample = _sample_data_map()
+    numbered = _numbered_query_map()
+
+    fast = sample["get_fastest_stationary_stops"].copy()
+    fast.insert(0, "Rank", [1])
+    fast_disp = format_fastest_stops_table(fast)
+    assert list(fast_disp.columns) == ["Rank", "Grand Prix", "Driver", "Team", "Lap", "Stationary Stop (s)", "Pit Lane (s)"]
+    assert fast_disp.iloc[0]["Stationary Stop (s)"] == 2.41
+
+    stint = sample["get_longest_valid_stints"].copy()
+    stint.insert(0, "Rank", [1])
+    stint_disp = format_longest_stints_table(stint)
+    assert list(stint_disp.columns) == [
+        "Rank", "Grand Prix", "Driver", "Team", "Compound", "Stint #", "Start Lap", "End Lap", "Valid Laps", "Start Tyre Age (Laps)"
+    ]
+    assert stint_disp.iloc[0]["Valid Laps"] == 44
+
+    by_race_disp = format_pit_stops_by_race_table(sample["get_pit_stops_per_race"])
+    assert list(by_race_disp.columns) == ["Round", "Grand Prix", "Country", "Pit-Lane Records", "Stationary Stops"]
+    assert by_race_disp.iloc[0]["Pit-Lane Records"] == 82
+
+    q21_disp = format_strategy_comparison_table(numbered[21])
+    assert list(q21_disp.columns) == ["Strategy Group", "Entries", "Classified Finishes", "DNFs", "Avg Classified Pos"]
+    assert q21_disp.iloc[0]["Entries"] == 232
+
+    q25_disp = format_weather_condition_pit_table(numbered[25])
+    assert list(q25_disp.columns) == ["Condition", "Races (n)", "Pit-Lane Records", "Avg Records / Race", "Stationary Stops", "Avg Stationary / Race"]
+    assert q25_disp.iloc[0]["Races (n)"] == 6
+
+    q26_disp = format_temp_band_pit_table(numbered[26])
+    assert "band_order" not in q26_disp.columns
+    assert list(q26_disp.columns) == ["Track Temp Band", "Races (n)", "Pit-Lane Records", "Avg Records / Race", "Stationary Stops", "Avg Stationary / Race"]
+
+    # Empty input returns expected clean display headers
+    assert list(format_temp_band_pit_table(pd.DataFrame()).columns) == list(q26_disp.columns)
+
+
+def test_def009_tyre_chart_short_stint_threshold_all_compounds_and_edge_cases() -> None:
+    assert build_tyre_strategy_chart(pd.DataFrame()) == (None, 0)
+
+    df = pd.DataFrame(
+        [
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 1, "compound": "SOFT", "lap_start": 1, "lap_end": 1, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 2, "compound": "MEDIUM", "lap_start": 2, "lap_end": 3, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 3, "compound": "HARD", "lap_start": 4, "lap_end": 6, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 4, "compound": " soft ", "lap_start": 7, "lap_end": 25, "tyre_age_at_start": 2, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 5, "compound": "INTERMEDIATE", "lap_start": 26, "lap_end": 40, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 6, "compound": "WET", "lap_start": 41, "lap_end": 50, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 7, "compound": None, "lap_start": 51, "lap_end": 57, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 8, "compound": "HARD", "lap_start": 5, "lap_end": 2, "tyre_age_at_start": 0, "is_valid_lap_range": False},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 9, "compound": "HARD", "lap_start": None, "lap_end": 10, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+        ]
+    )
+    fig, excluded = build_tyre_strategy_chart(df)
+    assert excluded == 2
+    assert fig is not None
+    by_compound = {trace.name: trace for trace in fig.data}
+    assert set(by_compound.keys()) == {"SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET", "UNKNOWN"}
+    # 1-lap SOFT bar gets empty text, 19-lap SOFT bar gets "19L"
+    assert list(by_compound["SOFT"].text) == ["", "19L"]
+    # 2-lap MEDIUM bar gets empty text
+    assert list(by_compound["MEDIUM"].text) == [""]
+    # 3-lap HARD bar retains "3L"
+    assert list(by_compound["HARD"].text) == ["3L"]
+    # Short stints still carry full lap span in hovertemplate
+    assert "Laps %{customdata[1]}–%{customdata[2]} (%{x} laps)" in by_compound["SOFT"].hovertemplate
+
+
+def test_def010_main_entrypoint_resolves_app_package_without_repo_root_on_syspath(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import streamlit as st_mod
+
+    root_str = str(PROJECT_ROOT)
+    app_str = str(PROJECT_ROOT / "app")
+    filtered_path = [p for p in sys.path if Path(p).resolve() != PROJECT_ROOT.resolve()] if root_str else list(sys.path)
+    monkeypatch.setattr(sys, "path", [app_str, *filtered_path])
+    monkeypatch.setattr(st_mod, "set_page_config", lambda **kwargs: None)
+
+    ns = runpy.run_path(str(PROJECT_ROOT / "app" / "main.py"), run_name="not_main")
+    assert callable(ns["main"])
+    assert root_str in sys.path

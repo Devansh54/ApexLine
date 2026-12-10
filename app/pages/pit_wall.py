@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import pandas as pd
 import plotly.express as px
 import streamlit as st
 
@@ -10,6 +9,12 @@ from app.components.ui_helpers import (
     COMPOUND_COLORS,
     build_team_color_map,
     format_decimal,
+    format_fastest_stops_table,
+    format_longest_stints_table,
+    format_pit_stops_by_race_table,
+    format_strategy_comparison_table,
+    format_temp_band_pit_table,
+    format_weather_condition_pit_table,
     render_friendly_db_error,
     render_methodology_footer,
 )
@@ -110,21 +115,7 @@ def main() -> None:
         else:
             disp_fast = fastest_stops.copy()
             disp_fast.insert(0, "Rank", range(1, len(disp_fast) + 1))
-            st.dataframe(
-                disp_fast[
-                    [
-                        "Rank",
-                        "meeting_name",
-                        "driver_name",
-                        "team_name",
-                        "lap_number",
-                        "stop_duration_seconds",
-                        "lane_duration_seconds",
-                    ]
-                ],
-                width="stretch",
-                hide_index=True,
-            )
+            st.dataframe(format_fastest_stops_table(disp_fast), width="stretch", hide_index=True)
             chart = px.bar(
                 disp_fast.sort_values("stop_duration_seconds", ascending=True),
                 x="stop_duration_seconds",
@@ -150,24 +141,7 @@ def main() -> None:
         else:
             disp_stint = longest_stints.copy()
             disp_stint.insert(0, "Rank", range(1, len(disp_stint) + 1))
-            st.dataframe(
-                disp_stint[
-                    [
-                        "Rank",
-                        "meeting_name",
-                        "driver_name",
-                        "team_name",
-                        "compound",
-                        "stint_number",
-                        "lap_start",
-                        "lap_end",
-                        "stint_laps",
-                        "tyre_age_at_start",
-                    ]
-                ],
-                width="stretch",
-                hide_index=True,
-            )
+            st.dataframe(format_longest_stints_table(disp_stint), width="stretch", hide_index=True)
             chart = px.bar(
                 disp_stint.sort_values("stint_laps", ascending=False),
                 x="stint_laps",
@@ -187,13 +161,7 @@ def main() -> None:
         if pit_stops_per_race.empty:
             st.info("No race pit-stop totals match the selected filters.")
         else:
-            st.dataframe(
-                pit_stops_per_race[
-                    ["round_number", "meeting_name", "country_name", "total_pit_records", "measured_stationary_stops"]
-                ],
-                width="stretch",
-                hide_index=True,
-            )
+            st.dataframe(format_pit_stops_by_race_table(pit_stops_per_race), width="stretch", hide_index=True)
             melted = pit_stops_per_race.sort_values("round_number").melt(
                 id_vars=["meeting_name"],
                 value_vars=["total_pit_records", "measured_stationary_stops"],
@@ -234,13 +202,16 @@ def main() -> None:
         c1, c2 = st.columns(2)
         with c1:
             st.markdown("**Stop-Count Strategy vs. Average Classified Position (Q21)**")
-            st.dataframe(q21, width="stretch", hide_index=True)
+            st.dataframe(format_strategy_comparison_table(q21), width="stretch", hide_index=True)
+            st.caption("Stationary pit stops only (`stop_duration_seconds IS NOT NULL`); observational, not causal.")
         with c2:
             st.markdown("**Wet vs. Dry Races Pit-Stop Comparison (Q25)**")
-            st.dataframe(q25, width="stretch", hide_index=True)
+            st.dataframe(format_weather_condition_pit_table(q25), width="stretch", hide_index=True)
+            st.caption("Race sample sizes `n` reflect wet vs. dry Grand Prix classification (`had_rain` boolean).")
 
         st.markdown("**Pit Stops by Track Temperature Band (Q26)**")
-        st.dataframe(q26, width="stretch", hide_index=True)
+        st.dataframe(format_temp_band_pit_table(q26), width="stretch", hide_index=True)
+        st.caption("Bands group Grand Prix sessions by average track temperature (°C); sample counts vary by band.")
 
     render_methodology_footer()
 

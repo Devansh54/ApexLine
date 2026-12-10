@@ -342,3 +342,17 @@ Method: Clean `-c constraints.txt` venv against `apexline-postgres` (`127.0.0.1:
 - **All 26 SQL Queries (`Q01`–`Q26`, 5 runs each):** median `0.034 ms` (`Q02`) to `2.655 ms` (`Q21`), worst single run `2.799 ms`.
 - **All 14 UI Contracts (`src/analytics/contracts.py`):** executed directly against `apexline`, all `14/14` returned expected non-empty row/column schemas.
 - **Human UAT-01 to UAT-04 (`docs/qa/UAT_REVIEWER_PACK.md`):** remains **PENDING human reviewer execution and sign-off**.
+
+---
+
+## 11. Final Defect Resolution, Security Audit & Repeated Regression (2026-12-10)
+
+Authorized final pass resolved the remaining open items (`DEF-006`, `DEF-008`, `DEF-009`, `DEF-010`) and expanded regression test coverage to **76 tests**:
+- **`DEF-006` (`app/components/ui_helpers.py`, `app/pages/driver_profile.py`):** Cached `urllib.request` image fetch (`2.5s` timeout, HTTP `200`, `image/*`, Pillow `.verify()`) with local SVG initials badge fallback (`build_driver_avatar_svg()`). Unit-tested across valid PNG, missing/non-HTTP URLs, HTTP errors, timeouts, invalid image payloads, and live `AppTest` offline/online states (`20/20` non-null OpenF1 headshots returned `HTTP 200` on networked Windows).
+- **`DEF-008` (`app/components/ui_helpers.py`, `app/pages/pit_wall.py`):** Replaced snake_case SQL column headers across all Pit Wall tables and Q21/Q25/Q26 summaries via `_format_display_dataframe()` while omitting `band_order` and preserving values and observational caveats. Verified via unit tests and live `AppTest` column leak checks.
+- **`DEF-009` (`app/components/charts.py`):** Bar text labels on valid tyre stints now render only when `stint_laps >= 3` while keeping full lap details in `hovertemplate`.
+- **`DEF-010` (`app/main.py`):** Added idempotent `_PROJECT_ROOT` (`Path(__file__).resolve().parents[1]`) resolution before `from app...`. Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` returned HTTP `200 ok` on `/_stcore/health`, and `test_def010_*` verifies clean execution with repo root stripped from `sys.path`.
+- **Static & Security Scans:** `compileall` (`exit 0`); targeted `ruff` across all modified/regression files (`All checks passed!`); `bandit` (`0` High; `3` reviewed safe Mediums); `pip-audit -r constraints.txt` on Python 3.12 (`No known vulnerabilities found`).
+- **Full Regression (`pytest` executed twice sequentially):** **`76 collected, 76 passed, 0 failed, 0 skipped`** (`25.05s` and `24.61s`).
+- **Post-Fix Repeated Windows `AppTest` Performance (`5` cold + `25` warm runs per page):** Season Dashboard (`105.9` cold / `32.6 ms` warm), Race Explorer (`307.8` / `213.6 ms`), Driver Profile (`179.7` / `96.0 ms`), Team Comparison (`276.7` / `222.3 ms`), Pit Wall (`314.1` / `158.9 ms`), Monaco Filter Rerun (`230.7 ms`), Cache Refresh (`252.8 ms`).
+- **Clean Final Commit Docker Acceptance (`apexline-postgres-final-qa` on `127.0.0.1:5543`):** recorded in `docs/qa/FINAL_ACCEPTANCE_REPORT.md` and `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`.

@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+import sys
+
 import streamlit as st
 
-from app.data_access.database import get_database_status
+_PROJECT_ROOT = str(Path(__file__).resolve().parents[1])
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
+
+from app.data_access.database import get_database_status  # noqa: E402
 
 
 st.set_page_config(

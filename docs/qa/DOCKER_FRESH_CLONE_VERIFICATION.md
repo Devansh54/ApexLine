@@ -1,15 +1,15 @@
 # ApexLine: Docker Compose Fresh-Clone Verification (Windows 11)
 
-**Status: VERIFIED ON WINDOWS 11 DOCKER DESKTOP (2026-12-10).** Executed against a fresh clone of `main` (`abb2849`) in `D:\Coorix\ApexLine-final-verification` using the disposable override stack (`apexline-postgres-fresh`, `apexline_pgdata_fresh`, `127.0.0.1:5543`). Native Linux verification results remain separated under Class A.
+**Status: VERIFIED ON WINDOWS 11 DOCKER DESKTOP (2026-12-10).** Executed against the final verification branch on `devansh-final-verification` using disposable resources (`apexline-postgres-final-qa`, `apexline_pgdata_final_qa`, `127.0.0.1:5543`). Native Linux verification results remain separated under Class A.
 
 **Who / where:** Devansh, Windows, PowerShell, Docker Desktop running.
 **Goal:** prove that a fresh clone plus the documented steps produces a working ApexLine on Docker Compose.
 **Time:** about 45–60 minutes (the first run downloads the `postgres:16` image).
 
 ## 0. Safety rules (read first)
-- Use a **disposable stack**: a new folder, a different container name, a different volume and port 5543. Your existing `apexline-postgres` container, `apexline_pgdata` volume and the `courtiq_postgres` / `pharmasense-db` containers must not be touched.
-- `docker-compose.yml` hard-codes `container_name: apexline-postgres` and the volume `apexline_pgdata`. A fresh clone on the same machine would collide with, or reuse, your real ones. The override file in step 3 prevents that (logged as DEF-011).
-- **Never run `docker compose down -v` unless step 4 showed `apexline_pgdata_fresh`.** Without the override, `-v` would delete the real `apexline_pgdata` volume.
+- Use a **disposable stack**: a new folder, a different container name (`apexline-postgres-final-qa`), a different volume (`apexline_pgdata_final_qa`), and port `5543`. Your existing `apexline-postgres` container, `apexline_pgdata` volume, and the `courtiq_postgres` / `pharmasense-db` / `deployment_pgdata` resources must not be touched.
+- `docker-compose.yml` hard-codes `container_name: apexline-postgres` and the volume `apexline_pgdata`. A fresh clone on the same machine would collide with, or reuse, your real ones. The override file in step 3 prevents that (`DEF-011`).
+- **Never run `docker compose down -v` unless step 4 and step 13 show `apexline_pgdata_final_qa`.** Without the override, `-v` would delete the real `apexline_pgdata` volume.
 - Keep `DB_NAME=apexline`. The integration tests refuse to run on any other database name (a deliberate safety guard).
 - Do not commit `.env`, `docker-compose.override.yml`, data files or screenshots of credentials.
 
@@ -50,10 +50,10 @@ DB_USER=apexline_user
 @"
 services:
   postgres:
-    container_name: apexline-postgres-fresh
+    container_name: apexline-postgres-final-qa
 volumes:
   apexline_pgdata:
-    name: apexline_pgdata_fresh
+    name: apexline_pgdata_final_qa
 "@ | Set-Content docker-compose.override.yml -Encoding ascii
 git status --short            # expect: ?? docker-compose.override.yml  (do NOT commit it)
 ```
@@ -63,31 +63,31 @@ git status --short            # expect: ?? docker-compose.override.yml  (do NOT 
 docker compose config --quiet; $LASTEXITCODE      # expect: no output, then 0
 docker compose config | Select-String "container_name|host_ip|published|name: apexline"
 ```
-Expected lines (verified offline with Compose CLI v2.29.7):
+Expected lines:
 ```text
-container_name: apexline-postgres-fresh
+container_name: apexline-postgres-final-qa
 host_ip: 127.0.0.1
 published: "5543"
-name: apexline_pgdata_fresh
+name: apexline_pgdata_final_qa
 ```
 Also expected: if `.env` has no `DB_PASSWORD`, `docker compose config` stops with *"required variable DB_PASSWORD is missing a value"*.
 
 ### Step 5: start PostgreSQL 16 and check health
 ```powershell
-docker compose up -d --wait        # expect: ends with "Container apexline-postgres-fresh  Healthy", exit 0
-docker compose ps                  # expect: apexline-postgres-fresh, postgres:16, running (healthy), 127.0.0.1:5543->5432/tcp
-docker exec apexline-postgres-fresh pg_isready -U apexline_user -d apexline    # expect: accepting connections
-docker exec apexline-postgres-fresh psql -U apexline_user -d apexline -tAc "select version()"   # expect: PostgreSQL 16.x
+docker compose up -d --wait        # expect: ends with "Container apexline-postgres-final-qa  Healthy", exit 0
+docker compose ps                  # expect: apexline-postgres-final-qa, postgres:16, running (healthy), 127.0.0.1:5543->5432/tcp
+docker exec apexline-postgres-final-qa pg_isready -U apexline_user -d apexline    # expect: accepting connections
+docker exec apexline-postgres-final-qa psql -U apexline_user -d apexline -tAc "select version()"   # expect: PostgreSQL 16.x
 ```
 
-### Step 6: install Python dependencies
+### Step 6: install Python dependencies (reproducible constraints)
 ```powershell
 python -m venv .venv; .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt -c constraints.txt
 python -m pip list | Select-String "streamlit|plotly|pandas|SQLAlchemy|psycopg|pytest"   # RECORD versions (DEF-007)
 python -m pip check                                                                       # expect: No broken requirements found.
 ```
-Reference run (Linux, native): Streamlit 1.68.0, Plotly 6.9.0, pandas 3.1.2, SQLAlchemy 2.1.10, psycopg 3.3.10. Different versions are fine if every test passes.
+Reference constraint versions (`constraints.txt`, Python 3.12): Streamlit 1.68.0, Plotly 6.9.0, pandas 3.1.2, SQLAlchemy 2.1.10, psycopg 3.3.10, pytest 9.2.0.
 
 ### Step 7: extract the 2025 dataset (no download from OpenF1 needed)
 ```powershell
@@ -119,22 +119,24 @@ view v_gp_race_sessions, v_pit_stops_analytics, v_race_results_analytics,
      v_race_weather_analytics, v_tyre_stints_analytics: present
 ```
 
-### Step 10: run the full regression suite
+### Step 10: run the full regression suite (twice for repeatability)
 ```powershell
-python -m pytest --collect-only -q | Select-Object -Last 1   # expect: 67 tests collected (57 if the P5 patch is not in the clone)
-python -m pytest                                             # expect: 67 passed, 0 failed, 0 skipped (about 10-30 s)
+python -m pytest --collect-only -q | Select-Object -Last 1   # expect: 76 tests collected
+python -m pytest -q                                          # expect: 76 passed, 0 failed, 0 skipped
+python -m pytest -q                                          # repeat to confirm repeatability (76 passed)
 ```
-Record the exact counts. The reference run passed 67 of 67 in 10.9 s. The integration tests create and drop temporary databases inside this container only.
+Record the exact counts. The integration tests create and drop temporary databases inside this disposable container only.
 
 ### Step 11: start the app, check health, inspect the pages
 ```powershell
 python -m streamlit run app/main.py --server.port 8610
+# Plain launch also supported from repo root after DEF-010 fix:
+streamlit run app/main.py --server.port 8611
 ```
 In a second PowerShell window:
 ```powershell
 Invoke-WebRequest http://127.0.0.1:8610/_stcore/health -UseBasicParsing | Select-Object StatusCode, Content   # expect: 200, ok
 ```
-Use `python -m streamlit run`, not plain `streamlit run` (DEF-010: the plain command fails with `ModuleNotFoundError: No module named 'app'`).
 
 In the browser at `http://localhost:8610` check:
 
@@ -162,15 +164,15 @@ docker compose stop postgres                             # now reload an app pag
 docker compose start postgres                            # refresh the page; expect recovery
 
 docker compose down                                      # NO -v. Expect containers removed
-docker volume ls | Select-String apexline_pgdata_fresh   # expect: the volume still listed
+docker volume ls | Select-String apexline_pgdata_final_qa   # expect: the volume still listed
 docker compose up -d --wait; python scripts/verify_2025_load.py   # expect: ALL CHECKS PASSED without re-running the pipeline
 ```
 
 ### Step 13: clean up only the disposable stack
 ```powershell
-docker compose config | Select-String "name: apexline_pgdata"   # MUST show apexline_pgdata_fresh before continuing
+docker compose config | Select-String "name: apexline_pgdata"   # MUST show apexline_pgdata_final_qa before continuing
 docker compose down -v
-docker volume ls                                                 # expect: apexline_pgdata_fresh gone; apexline_pgdata still present
+docker volume ls                                                 # expect: apexline_pgdata_final_qa gone; apexline_pgdata still present
 docker ps -a --format "table {{.Names}}\t{{.Status}}"            # expect: your other containers unchanged
 ```
 

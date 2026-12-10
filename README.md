@@ -91,10 +91,12 @@ python scripts/verify_2025_load.py
 
 ### 5. Launch the Streamlit Application
 ```powershell
+streamlit run app/main.py
+# Or equivalently:
 python -m streamlit run app/main.py
 ```
 
-> Always start the app with `python -m streamlit run ...`. Plain `streamlit run app/main.py` fails with `ModuleNotFoundError: No module named 'app'` (see `DEF-010`).
+> Both launch commands work from the repository root (`DEF-010` resolved in `app/main.py`).
 
 **Linux / macOS:** use `cp .env.example .env` and `source .venv/bin/activate` in place of the PowerShell equivalents.
 
@@ -110,8 +112,8 @@ Environment variables, health checks, hosted-deployment configuration (not deplo
 # Offline unit and mocked UI tests
 pytest tests/unit
 
-# Full suite (requires running apexline-postgres with 2025 dataset loaded)
-pytest
+# Full suite (requires running apexline-postgres with 2025 dataset loaded; 76 tests total)
+python -m pytest
 ```
 
 ---
@@ -123,6 +125,7 @@ pytest
 - [Data Dictionary](docs/data_dictionary.md)
 - [SQL Query Catalogue (`Q01`–`Q26` & 14 Contracts)](docs/query_catalogue.md)
 - [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md)
+- [Final Acceptance Report & Traceability Matrix](docs/qa/FINAL_ACCEPTANCE_REPORT.md)
 - [Docker Fresh-Clone Verification Procedure](docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md)
 - [Human UAT Reviewer Pack](docs/qa/UAT_REVIEWER_PACK.md)
 - [E2E, Regression, UAT & Performance Report](docs/qa/E2E_AND_UAT_REPORT.md)

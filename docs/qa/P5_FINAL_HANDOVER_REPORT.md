@@ -1,7 +1,7 @@
 # ApexLine: P5 Handover Report for Devansh (Gate G5 review)
 
-**QA owner:** Harsh  **Approver:** Devansh  **Date:** 2026-12-10 (reconciled post-PR #4)
-**P5 status:** `READY FOR REVIEW` (for Gate `G5` decision). This report is submitted for Devansh's final review. It does not approve G5 or declare a release.
+**QA owner:** Harsh  **Approver:** Devansh  **Date:** 2026-12-10 (reconciled final QA pass)
+**P5 status:** `READY FOR FINAL REVIEW` (for Gate `G5` decision). This report is submitted for Devansh's final review. It does not approve G5 or declare a release.
 
 ## How to read the evidence
 | Class | Meaning |
@@ -27,7 +27,8 @@ Harsh's P5 verification branch was pushed and merged into `main` via **PR #4**, 
 ## 2. Updated QA and UAT reports
 | Document | Content |
 |---|---|
-| `docs/qa/E2E_AND_UAT_REPORT.md` | Sections 8 and 9: dataset checks, counts, 67/67, browser inspection, agent UAT, performance, classification, exact native environment, hosting-configuration checks |
+| `docs/qa/FINAL_ACCEPTANCE_REPORT.md` | Full QA report, traceability matrix (`FR-01`–`FR-15`, `NFR-01`–`NFR-10`), and 30-item AC table |
+| `docs/qa/E2E_AND_UAT_REPORT.md` | Sections 8–11: dataset checks, `76/76` test repeatability, browser/HTTP checks, post-fix performance |
 | `docs/qa/UAT_REVIEWER_PACK.md` | The four human UAT scenarios with steps, expected values and sign-off forms; reviewer message template |
 | `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md` | Step-by-step Docker Compose procedure with expected results and evidence sheet |
 | `docs/qa/DEFECT_LOG.md`, `APEXLINE_ISSUES.md` | DEF-001 to DEF-011 |
@@ -39,7 +40,7 @@ Harsh's P5 verification branch was pushed and merged into `main` via **PR #4**, 
 |---|---|
 | Dataset: 125 raw 2025 files (`2,176,472` bytes) verified across Windows & Linux | A / C |
 | Windows Docker fresh clone (`abb2849`), pipeline twice, restart/outage/persistence, `verify_2025_load.py` (`16/16`) | C |
-| Clean Python 3.12.10 venv (`-r requirements.txt -c constraints.txt`), `pip check` clean, `python -m pytest`: **68 collected, 68 passed, 0 failed, 0 skipped** (`33.84s`) | C |
+| Clean Python 3.12 venv (`-r requirements.txt -c constraints.txt`), `pip check` (`0` broken), `pip-audit` (`0` CVEs), `python -m pytest` (run twice): **76 collected, 76 passed, 0 failed, 0 skipped** (`25.05s` & `24.61s`) | C |
 | Linux native fresh clone (`0b4763a` + P5 patch): `scripts/verify_2025_load.py` 16/16 PASS; `pytest`: 67/67 passed (10.9 s) | A |
 | Browser inspection (Linux Chromium 158): all 5 populated pages, empty DB, DB down | A |
 | Windows Chromium DevTools inspection blocked (`DevToolsActivePort` absent); `20/20` non-null driver headshot URLs verified `HTTP 200` on networked Windows (`DEF-006`) | C |
@@ -62,13 +63,13 @@ Windows 11 Docker Compose fresh-clone verification passed on `2026-12-10` using 
 | Keyboard, small-screen, and Windows desktop Chrome DevTools visual checks | Not executed (`DevToolsActivePort` not active on Windows host; Linux Chromium 158 verified all 5 populated pages) |
 | Packages (`DEF-007`) | **Resolved**: `constraints.txt` pins the verified Python 3.12 dependency set (`pip check` clean, `68/68` tests passed) |
 
-Open defects: **0** Blocker, **0** Critical, **0** High; **1** Open Medium (`DEF-010`: plain `streamlit run app/main.py` fails unless launched via `python -m streamlit run app/main.py` or `PYTHONPATH=.`; 4-line fix routed to Nilakshi / awaiting Devansh decision); **3** Open Low (`DEF-006` deferred/network check passed `20/20`, `DEF-008` and `DEF-009` routed to Nilakshi / awaiting Devansh decision). Resolved: `DEF-001`–`DEF-005`, `DEF-007`, `DEF-011` (mitigated), `DEF-012`.
+Open defects: **0** Blocker, **0** Critical, **0** High, **0** Medium, **0** Low. All defects (`DEF-001`–`DEF-012`) are resolved/mitigated and covered by automated regression tests (`76/76` passing twice).
 
 ## 6. Final release checklist
-See `docs/qa/RELEASE_CHECKLIST.md`. Automated, Docker, native PostgreSQL, security, SQL, performance, and documentation criteria pass; Human UAT (`UAT-01`–`UAT-04`), defect sign-off (`DEF-006`/`008`/`009`/`010`), hosted deployment (`NOT VERIFIED / BLOCKED`), and Gate `G5` approval remain with Devansh.
+See `docs/qa/RELEASE_CHECKLIST.md` and `docs/qa/FINAL_ACCEPTANCE_REPORT.md`. All automated QA, SQL (`26/26`), contract (`14/14`), security (`pip-audit` `0` CVEs, `bandit` `0` High), Docker (`apexline-postgres-final-qa`), performance (`5 cold + 25 warm`), and documentation criteria pass; Human UAT (`UAT-01`–`UAT-04`), external hosting (`NOT VERIFIED / BLOCKED`), and Gate `G5` approval remain pending Devansh/human sign-off.
 
-## 7. Files in PR #4 & `devansh-final-verification`
-- **Merged in PR #4 (`92da3dc` / `abb2849`):** `tests/regression/test_p5_resilience.py` (10 tests), `scripts/verify_2025_load.py`, `assets/screenshots/` (29 images), `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`, `docs/qa/UAT_REVIEWER_PACK.md`, `docs/qa/P5_FINAL_HANDOVER_REPORT.md`, and QA/deployment updates across `README.md`, `docs/DEPLOYMENT_GUIDE.md`, `docs/qa/*`, `APEXLINE_ISSUES.md`, `PROJECT_PHASE_TRACKER.md`.
-- **Added on `devansh-final-verification`:** `constraints.txt` (`DEF-007`), `.streamlit/secrets.toml.example` (placeholder template matching `af25b2a`), `tests/regression/test_e2e_p5.py` (`DEF-005` populated-DB guard + regression test), `tests/unit/test_transformation_and_validation.py` (`DEF-012` env port isolation), plus synchronized QA/release docs. Application (`app/`), SQL (`sql/`), and P0–P3 source modules (`src/`) were not altered.
+## 7. Files in PR #4 & `devansh-final-verification` (PR #5)
+- **Merged in PR #4 (`92da3dc` / `abb2849`):** `tests/regression/test_p5_resilience.py`, `scripts/verify_2025_load.py`, `assets/screenshots/` (29 images), `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`, `docs/qa/UAT_REVIEWER_PACK.md`, `docs/qa/P5_FINAL_HANDOVER_REPORT.md`, and QA/deployment updates.
+- **Final Verification Branch (`devansh-final-verification`, PR #5):** `constraints.txt` (`DEF-007`), `.streamlit/secrets.toml.example`, `app/main.py` (`DEF-010`), `app/components/ui_helpers.py` (`DEF-006` + `DEF-008`), `app/pages/driver_profile.py` (`DEF-006`), `app/pages/pit_wall.py` (`DEF-008`), `app/components/charts.py` (`DEF-009`), `tests/unit/test_dashboard_pages.py`, `tests/unit/test_transformation_and_validation.py` (`DEF-012`), `tests/integration/test_streamlit_p4.py`, `tests/regression/test_e2e_p5.py` (`DEF-005`), `tests/regression/test_p5_resilience.py` (`DEF-011` + recovery), `docs/qa/FINAL_ACCEPTANCE_REPORT.md`, and synchronized QA/tracker/README docs. SQL (`sql/`) and P0–P3 source modules (`src/`) were not modified.
 
-**Not approved, not released.** Ready for Devansh's final PR & Gate `G5` decision.
+**Not approved, not released.** Ready for Devansh's final PR #5 & Gate `G5` decision.

@@ -14,9 +14,9 @@
 
 | Area | Class | Detail |
 |---|---|---|
-| Schema, load, views, 68 tests, app pages, performance | A / C | `docs/qa/E2E_AND_UAT_REPORT.md` sections 8–10 |
-| Fresh clone of `main` loaded into disposable Docker PostgreSQL 16 | C | Pipeline twice, 16/16 verifier checks, `68/68` tests after `DEF-012` isolation fix, restart/outage/persistence verified |
-| Reproducible dependency set (`constraints.txt`) | C | Clean venv `pip install -r requirements.txt -c constraints.txt`, `pip check` (`0` broken), `68/68` tests (`DEF-007`) |
+| Schema, load, views, 76 tests, app pages, performance | A / C | `docs/qa/E2E_AND_UAT_REPORT.md` sections 8–11; `docs/qa/FINAL_ACCEPTANCE_REPORT.md` |
+| Fresh clone loaded into disposable Docker PostgreSQL 16 | C | Pipeline twice, 16/16 verifier checks, `76/76` tests twice (`DEF-005`–`DEF-012` resolved), restart/outage/persistence verified |
+| Reproducible dependency set (`constraints.txt`) | C | Clean venv `pip install -r requirements.txt -c constraints.txt`, `pip check` (`0` broken), `pip-audit` (`0` CVEs), `76/76` tests (`DEF-007`) |
 | Fresh clone of `main` plus the P5 changes loaded into Linux native PostgreSQL 16 | A | Pipeline twice, 16/16 verifier checks, 67 of 67 tests (before `DEF-005` regression addition) |
 | Read-only database role runs all pages; `.streamlit/secrets.toml.example` & secrets check | A | Section 6 (tested natively with git-ignored `.streamlit/secrets.toml`) |
 | `docker-compose.yml` + disposable override (`apexline-postgres-fresh`, `127.0.0.1:5543`) | C | Validated with `docker compose config --quiet`, `--wait` health check, restart, outage recovery, volume persistence |
@@ -72,17 +72,17 @@ The raw 2025 snapshots are not in Git. Either extract the supplied archive into 
 
 **Danger:** `docker compose down -v` deletes the named data volume.
 
-### 3.5 Entry command (important)
-Always start the app with `python -m streamlit run app/main.py`. Plain `streamlit run app/main.py` fails with `ModuleNotFoundError: No module named 'app'` because the repository root is not on the import path (DEF-010). Setting `PYTHONPATH=.` also works. Both were tested natively.
+### 3.5 Entry commands
+Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` work from the repository root (`DEF-010` resolved via idempotent project-root `sys.path` insertion in `app/main.py`).
 
 ## 4. Health checks
 | Check | How | Expected | Class |
 |---|---|---|---|
-| Streamlit is serving | `GET http://<host>:<port>/_stcore/health` | `200`, body `ok` (does **not** test the database) | A |
-| App can reach the database | Sidebar badge | "Database connected: apexline"; otherwise "Database unavailable" | A |
-| Container health | Compose healthcheck `pg_isready -U $POSTGRES_USER -d $POSTGRES_DB` every 5 s, 10 retries, 10 s start period | `docker compose ps` shows `healthy` | C (verified on `apexline-postgres-fresh`) |
+| Streamlit is serving | `GET http://<host>:<port>/_stcore/health` | `200`, body `ok` (does **not** test the database) | A / C |
+| App can reach the database | Sidebar badge | "Database connected: apexline"; otherwise "Database unavailable" | A / C |
+| Container health | Compose healthcheck `pg_isready -U $POSTGRES_USER -d $POSTGRES_DB` every 5 s, 10 retries, 10 s start period | `docker compose ps` shows `healthy` | C (verified on disposable Docker stack) |
 | Data is complete | `python scripts/verify_2025_load.py` (read-only) | 16 checks PASS, exit 0 | A / C |
-| Full regression | `python -m pytest` | 68 passed (Windows + constraints); 67 passed (earlier Linux native) | A / C |
+| Full regression | `python -m pytest` | **76 passed** (`0` failed, `0` skipped) across all P0–P5 suites | C (verified twice) |
 
 ## 5. Local security
 - PostgreSQL is bound to `127.0.0.1` only (`127.0.0.1:${DB_PORT}:5432`); do not expose it publicly.
@@ -117,13 +117,12 @@ Use `?sslmode=require` in the hosted `DATABASE_URL`.
 | Check | Result |
 |---|---|
 | Read-only role runs all 5 pages | 0 exceptions, 0 errors (AppTest); `DELETE FROM pit_stops` refused |
-| `DATABASE_URL` supplied only through `.streamlit/secrets.toml`, no `.env` | App connected and rendered the dashboard (started with `python -m streamlit run`) |
-| Plain `streamlit run app/main.py` | **Fails** with `ModuleNotFoundError` (DEF-010) |
-| Plain `streamlit run` with `PYTHONPATH=.` | Works |
-| Not verified | Streamlit Community Cloud behaviour (import path, memory, cold start), managed-database TLS, public URL, resource limits |
+| `DATABASE_URL` supplied only through `.streamlit/secrets.toml`, no `.env` | App connected and rendered the dashboard (`python -m streamlit run` & `streamlit run` post `DEF-010` fix) |
+| Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` from repo root | Verified HTTP `200 ok` on `/_stcore/health` and clean `sys.path` import (`DEF-010` resolved) |
+| Not verified | Streamlit Community Cloud behaviour (memory, cold start), managed-database TLS, public URL, resource limits |
 
-### 6.5 Known hosting risk and options (DEF-010)
-Hosts that launch `streamlit run app/main.py` may not put the repository root on the import path. Options: (1) have the owner of `app/main.py` add the repository root to `sys.path` at the top of that file (a small code change, not made in P5); (2) configure the host to run `python -m streamlit run app/main.py` or set `PYTHONPATH`. Re-test on the real host.
+### 6.5 Entry-point status for hosting (`DEF-010` resolved)
+`app/main.py` now inserts the resolved repository root onto `sys.path` before importing `app.*`, so hosts running plain `streamlit run app/main.py` or `python -m streamlit run app/main.py` resolve packages cleanly. Hosted execution against Streamlit Community Cloud and managed TLS PostgreSQL remains **NOT VERIFIED / BLOCKED** until cloud infrastructure is provisioned.
 
 ### 6.6 Prerequisites checklist
 | Item | Status |

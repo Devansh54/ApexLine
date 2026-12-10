@@ -72,7 +72,7 @@ Question: would you be comfortable quoting these tables, given the caveats shown
 | 4 | Use **Refresh Cached Data** in the sidebar | Page reloads with the same numbers |
 | 5 | Facilitator stops the database, then you reload a page | A friendly "Unable to load ... from PostgreSQL" message. **No password, user or connection string is visible.** Sidebar says the database is unavailable |
 | 6 | Facilitator restarts the database; refresh | The app recovers |
-| 7 | Note anything confusing | Known observations to confirm or reject: technical column names such as `race_sample_size` in Pit Wall tables (DEF-008); tiny unreadable labels on one-lap tyre stints (DEF-009); a driver photo that may not load (DEF-006) |
+| 7 | Note anything confusing | Confirm that previously logged UI fixes hold cleanly: readable table headings on Pit Wall tabs (`DEF-008`), tiny 1–2 lap tyre stint bar text hidden with full details in hover (`DEF-009`), and driver headshot or SVG initials badge fallback (`DEF-006`). Report any remaining clarity issues honestly |
 
 Question: what was the first thing you did not understand?
 
