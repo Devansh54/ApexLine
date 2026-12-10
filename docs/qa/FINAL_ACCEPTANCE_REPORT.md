@@ -14,7 +14,8 @@
 |---|---|---|
 | PR #4 Merge on `main` | `abb2849cdf1e734d2312f0034cf0fc085929c073` (`abb2849`) | Merged Harsh's PR #4 (`92da3dc`) |
 | Initial Verification Commit (`devansh-final-verification`) | `284269000eb2c501617e56353e2a136a508cee93` (`2842690`) | Fixed `DEF-005`, `DEF-007` (`constraints.txt`), `DEF-012`; first Windows Docker clone check (`68` tests) |
-| Final Engineering & Defect-Resolution Pass | Recorded on PR #5 (`devansh-final-verification`) | Fixed `DEF-006`, `DEF-008`, `DEF-009`, `DEF-010`, added comprehensive regression tests (`76` total tests), ran `pip-audit`/`bandit`/`ruff`/performance checks, executed clean fresh-clone Docker acceptance (`apexline-postgres-final-qa` on `127.0.0.1:5543`) |
+| Tested Code & Test Baseline (`devansh-final-verification`) | `b35c89acf54c8488cc5957ff0f88f03d2da69fda` (`b35c89a`) | Resolved `DEF-006`, `DEF-008`, `DEF-009`, `DEF-010`, added `76` regression tests, verified `pip-audit`/`bandit`/`ruff`, and passed clean-commit Docker acceptance (`apexline-postgres-final-qa`, `5543`) |
+| Documentation Sync Commit (`devansh-final-verification`) | Final HEAD of PR #5 | Recorded observed Step 8 `b35c89a` Docker acceptance logs (zero source/SQL/test code diff after `b35c89a`) |
 
 All engineering fixes authorized for this final pass (`DEF-005` through `DEF-012`) are implemented, unit-tested, integration-tested, and security-audited without altering P0–P3 analytical definitions or database schema (`sql/schema.sql`, `sql/views.sql`, `sql/queries.sql`).
 
@@ -69,11 +70,20 @@ Environment: Windows 11, Python `3.12.10`, Streamlit `1.56.0` (verified also und
 
 ## 4. Clean-Commit Fresh-Clone Docker Acceptance Evidence (`apexline-postgres-final-qa`)
 
-*(Executed against `D:\Coorix\ApexLine-final-acceptance` using `apexline-postgres-final-qa` / `apexline_pgdata_final_qa` on `127.0.0.1:5543` — populated upon completion of Step 8.)*
+Executed against a completely separate clone at `D:\Coorix\ApexLine-final-acceptance` checked out at **`b35c89acf54c8488cc5957ff0f88f03d2da69fda`** (`b35c89a`) using disposable resources (`apexline-postgres-final-qa`, `apexline_pgdata_final_qa`, host port `127.0.0.1:5543`):
 
-| Check | Status | Details |
+| Check | Result | Observed Evidence |
 |---|---|---|
-| Fresh clone commit SHA | *Pending Step 8 run* | `D:\Coorix\ApexLine-final-acceptance` |
+| Fresh clone cleanliness | **PASS** | Commit `b35c89acf54c8488cc5957ff0f88f03d2da69fda`; `.env` `False`, `data\raw` `False`. |
+| Compose isolation & health | **PASS** | `docker compose config --quiet` (`exit 0`); `apexline-postgres-final-qa` (`postgres:16.16`) `Healthy` on `127.0.0.1:5543->5432/tcp`; `pg_isready` accepting connections. |
+| Raw 2025 dataset staging | **PASS** | `apexline_raw_2025.zip` archive was not present on local disk (logged honestly); staged verified `D:\Coorix\ApexLine\data\raw\year=2025` (`125` files, `2,176,472` bytes). |
+| Clean Python 3.12 venv install | **PASS** | `pip install -r requirements.txt -c constraints.txt`; `pip check` `No broken requirements found.`; `frozen_count: 44, unpinned_in_freeze: []`. |
+| ETL pipeline twice + verifier | **PASS** | `python -m src.database.pipeline` exited `0` twice; `verify_2025_load.py` passed **16/16 checks** (`702` stationary stops, `9` invalid stints, `5/5` views). |
+| Effective DB guard + double `pytest` | **PASS** | Effective URL verified `127.0.0.1:5543/apexline`. `76 collected`; Run 1: **76 passed** (`31.37s`), Run 2: **76 passed** (`28.99s`). |
+| Least-privilege role `apexline_ro` | **PASS** | All 5 pages rendered via `AppTest` with `0` errors as `apexline_ro`; `DELETE FROM pit_stops` refused (`InsufficientPrivilege`). |
+| Live entry-point health probes | **PASS** | Both `streamlit run app/main.py` (`8611`) and `python -m streamlit run app/main.py` (`8610`) returned `200 ok` on `/_stcore/health`. |
+| Restart, outage, recovery & persistence | **PASS** | Restart (`16/16`), DB stop (`Unable to load Season Dashboard...`, zero secret leak), DB start (recovery `24`/`1.800 s`), `down` without `-v` preserved `apexline_pgdata_final_qa` -> `up -d --wait` -> `verify_2025_load.py` (`16/16` PASS). |
+| Safe teardown & host protection | **PASS** | Verified `name: apexline_pgdata_final_qa` before `docker compose down -v`; deleted temp clone; `apexline-postgres` (`5433`), `apexline_pgdata`, `courtiq_postgres`, `courtiq_postgres_data`, `pharmasense-db`, `deployment_pgdata` intact. |
 
 ---
 
@@ -134,7 +144,7 @@ Environment: Windows 11, Python `3.12.10`, Streamlit `1.56.0` (verified also und
 | **AC-19** | Accessibility & responsive checks completed or limitations documented | **Partial (Documented Limitation)** | WCAG AA contrast verified (`6.66:1`), `DEF-006`/`008`/`009` accessibility & readability fixes verified via tests; desktop interactive keyboard/mobile responsive browser checks blocked by missing `DevToolsActivePort` on Windows host. |
 | **AC-20** | All five pages performance-tested on populated data | **Verified** | `5` cold + `25` warm `AppTest` runs/page on Windows (`105.9–314.1 ms` cold / `32.6–222.3 ms` warm) + Linux benchmarks; empty-DB rejection guarded by `DEF-005`. |
 | **AC-21** | Database outage, recovery & persistence verified | **Verified** | Container restart, Postgres stop (friendly error, zero secret leak), recovery, `down` without `-v` persistence verified on Docker & `test_p5_database_outage_recovery_and_cache_refresh`. |
-| **AC-22** | Final commit passes fresh-clone Docker acceptance | **Verified in Step 8** | Executed against `D:\Coorix\ApexLine-final-acceptance` (`apexline-postgres-final-qa`, port `5543`). |
+| **AC-22** | Final commit passes fresh-clone Docker acceptance | **Verified** | Clean clone of `b35c89a` in `D:\Coorix\ApexLine-final-acceptance` (`apexline-postgres-final-qa`, port `5543`): `16/16` verifier, `76/76` pytest twice, restart/outage/persistence & clean teardown passed (Section 4). |
 | **AC-23** | Original databases, volumes & other projects untouched | **Verified** | `apexline-postgres`, `apexline_pgdata`, `courtiq_postgres`, `courtiq_postgres_data`, `pharmasense-db`, `deployment_pgdata` intact. |
 | **AC-24** | Documentation and runbooks reconciled | **Verified** | `README.md`, `APEXLINE_ISSUES.md`, `DEPLOYMENT_GUIDE.md`, `DEFECT_LOG.md`, `DOCKER_FRESH_CLONE_VERIFICATION.md`, `E2E_AND_UAT_REPORT.md`, `P5_FINAL_HANDOVER_REPORT.md`, `RELEASE_CHECKLIST.md`, `PROJECT_PHASE_TRACKER.md`. |
 | **AC-25** | All human UAT results genuinely recorded or explicitly pending | **Blocked (Pending Human Reviewers)** | `docs/qa/UAT_REVIEWER_PACK.md` ready with verified numbers; human reviewer sessions (`UAT-01`–`UAT-04`) not yet conducted. |

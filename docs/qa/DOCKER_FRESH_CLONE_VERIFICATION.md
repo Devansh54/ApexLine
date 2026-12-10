@@ -179,24 +179,24 @@ docker ps -a --format "table {{.Names}}\t{{.Status}}"            # expect: your 
 ## 2. Pass criteria
 Every "expect" line above is met, the commit hash and package versions are recorded, and the existing containers and volumes are untouched. Any difference is a finding: record the exact command and output, do not edit data or tests to make it pass, and send it back.
 
-## 3. Evidence sheet (completed 2026-12-10)
+## 3. Evidence sheet (final clean-commit acceptance completed 2026-12-10)
 | Step | Command run | Expected met? (PASS / FAIL) | Actual output or note |
 |---|---|---|---|
-| 1 | `git clone https://github.com/Devansh54/ApexLine.git D:\Coorix\ApexLine-final-verification`, commit `abb2849` | **PASS** | Clean clone at `abb2849`; `.env` `False`; `data\raw` `False`. |
+| 1 | `git clone --branch devansh-final-verification https://github.com/Devansh54/ApexLine.git D:\Coorix\ApexLine-final-acceptance`, commit `b35c89a` | **PASS** | Clean clone at `b35c89acf54c8488cc5957ff0f88f03d2da69fda`; `.env` `False`; `data\raw` `False`. |
 | 2 | `.env` created on port `5543` | **PASS** | `DB_PORT=5543`, `DB_NAME=apexline`, `DB_USER=apexline_user`, password redacted. |
-| 3 | `docker-compose.override.yml` created | **PASS** | `container_name: apexline-postgres-fresh`, `name: apexline_pgdata_fresh`. |
-| 4 | `docker compose config --quiet` | **PASS** | Exit `0`; bound to `127.0.0.1:5543`, volume `apexline_pgdata_fresh`. |
-| 5 | `docker compose up -d --wait`, `pg_isready`, `select version()` | **PASS** | `apexline-postgres-fresh` `Healthy` (`postgres:16`); `accepting connections`; `PostgreSQL 16.16`. |
-| 6 | Clean `.venv`, `pip install -r requirements.txt`, `pip check` | **PASS** | `No broken requirements found.` Versions: `streamlit 1.68.0`, `plotly 6.9.0`, `pandas 3.1.2`, `SQLAlchemy 2.1.10`, `psycopg 3.3.10`, `pytest 9.2.0` (subsequently pinned in `constraints.txt`). |
-| 7 | Stage verified 2025 raw dataset into `data\raw\year=2025` | **PASS** | `meetings.json` `True`; `125` files / `2,176,472` bytes matched. |
+| 3 | `docker-compose.override.yml` created | **PASS** | `container_name: apexline-postgres-final-qa`, `name: apexline_pgdata_final_qa`. |
+| 4 | `docker compose config --quiet` | **PASS** | Exit `0`; bound to `127.0.0.1:5543`, volume `apexline_pgdata_final_qa`. |
+| 5 | `docker compose up -d --wait`, `pg_isready`, `select version()` | **PASS** | `apexline-postgres-final-qa` `Healthy` (`postgres:16`); `accepting connections`; `PostgreSQL 16.16`. |
+| 6 | Clean `.venv`, `pip install -r requirements.txt -c constraints.txt`, `pip check` | **PASS** | `No broken requirements found.` `frozen_count=44, unpinned_in_freeze=[]` (`streamlit 1.68.0`, `plotly 6.9.0`, `pandas 3.1.2`, `SQLAlchemy 2.1.10`, `psycopg 3.3.10`, `pytest 9.2.0`). |
+| 7 | Stage verified 2025 raw dataset into `data\raw\year=2025` | **PASS** | `apexline_raw_2025.zip` archive was absent on local disk; staged verified `125` files / `2,176,472` bytes directly from Devansh's verified local archive tree. |
 | 8 | `python -m src.database.pipeline` (run twice) | **PASS** | Both runs exit `0`; `views.sql` auto-applied (`DEF-001`); idempotent counts. |
 | 9 | `python scripts/verify_2025_load.py` | **PASS** | `16 of 16 PASS`, exit `0` (`702` stationary stops, `9` invalid stints, `5/5` views). |
-| 10 | `pytest --collect-only -q` / `pytest -q` | **PASS after `DEF-012` fix** (initial: `66 passed, 1 failed` on `abb2849`) | Initial run hit `DEF-012` (`5543 != 5433` in `test_sqlalchemy_url_handles_special_password_characters`). Fixed env isolation on `devansh-final-verification` + verified `68 passed, 0 failed, 0 skipped` in clean `-c constraints.txt` venv (`33.84s`). |
-| 11 | `python -m streamlit run app/main.py --server.port 8610` health & page checks | **PASS (headless / health + AppTest); desktop Chrome DevTools unavailable** | `/_stcore/health` returned `200 ok`; `AppTest` + HTTP headshot check (`20/20` HTTP 200) verified; Chrome `DevToolsActivePort` not open on host so interactive browser screenshots in Step 11 remain Linux native evidence (`assets/screenshots/populated/`). |
-| 12 | Container restart, stop (`db-down`), recovery, `down` (no `-v`), `up -d --wait` persistence | **PASS** | After restart: `16/16 PASS`. Stopped PG: friendly error (`Unable to load Season Dashboard...`, zero password leak). Started PG: recovered (`24` races, `1.800 s`). After `down` (no `-v`): `apexline_pgdata_fresh` preserved -> `up -d --wait` -> `verify_2025_load.py` `16/16 PASS` without re-loading. |
-| 13 | Verify `apexline_pgdata_fresh`, `docker compose down -v`, inspect volumes & containers | **PASS** | `apexline_pgdata_fresh` deleted; `apexline-postgres` (`Up (healthy)`), `apexline_pgdata`, `courtiq_postgres`, `pharmasense-db` all untouched; clone folder removed. |
+| 10 | `pytest --collect-only -q` / `pytest -q` (run twice on port `5543`) | **PASS** | Effective DB verified `127.0.0.1:5543/apexline`. `76 tests collected`; Run 1: **76 passed** (`31.37s`), Run 2: **76 passed** (`28.99s`). Zero failures, zero skips. |
+| 11 | `streamlit run app/main.py` (`8611`), `python -m streamlit run app/main.py` (`8610`), `apexline_ro` check | **PASS (health, RO role & AppTest; desktop Chrome DevTools unavailable)** | Both CLI commands returned `200 ok` on `/_stcore/health`; `apexline_ro` ran all 5 pages cleanly (`DELETE` refused); Chrome `DevToolsActivePort` absent on host so desktop interactive browser walkthrough remains Linux native evidence (`assets/screenshots/populated/`). |
+| 12 | Container restart, stop (`db-down`), recovery, `down` (no `-v`), `up -d --wait` persistence | **PASS** | After restart: `16/16 PASS`. Stopped PG: friendly error (`Unable to load Season Dashboard...`, zero secret leak). Started PG: recovered (`24` races, `1.800 s`). After `down` (no `-v`): `apexline_pgdata_final_qa` preserved -> `up -d --wait` -> `verify_2025_load.py` `16/16 PASS`. |
+| 13 | Verify `apexline_pgdata_final_qa`, `docker compose down -v`, inspect volumes & containers | **PASS** | `apexline_pgdata_final_qa` deleted; `apexline-postgres` (`5433`), `apexline_pgdata`, `courtiq_postgres`, `courtiq_postgres_data`, `pharmasense-db`, `deployment_pgdata` all untouched; clone folder removed. |
 
-**Executed by:** Devansh Verification Run (AI-assisted on Windows 11 Docker Desktop)  **Date:** `2026-12-10`  **Devansh Gate G5 Sign-off:** *Pending Devansh review*
+**Executed by:** Final Clean-Commit Docker Acceptance Run (Windows 11 Docker Desktop)  **Date:** `2026-12-10`  **Devansh Gate G5 Sign-off:** *Pending Devansh review*
 
 ## 4. What has already been checked without Docker (for comparison only)
 | Check | Environment | Result |
