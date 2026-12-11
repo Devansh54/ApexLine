@@ -3,7 +3,8 @@
 **Status: AWAITING HUMAN REVIEWERS.** No human has run these scenarios yet. An AI-assistant walkthrough exists (E2E report section 8.5) but does **not** count as human UAT.
 
 **Prepared for:** Harsh (to coordinate), Devansh (final review)
-**Application:** ApexLine, 2025 Formula 1 season, five Streamlit pages
+**Application:** ApexLine — 2025 F1 Pit Wall Control Room (5 Streamlit pages, `d013027` redesigned UI)
+**Target URLs:** Public Render service `https://apexline-zjlr.onrender.com` *(verified live serving `d013027` / `"THE 2025 GRID. DECODED."`)*, or local `http://localhost:8501`
 **Time:** about 15 minutes per scenario
 
 ## 1. Who should review
@@ -15,11 +16,11 @@
 
 Use at least one reviewer who did not build the application. A reviewer may cover several scenarios.
 
-## 2. Before the session (facilitator: Harsh)
-1. Start the app with the 2025 data loaded (`python -m streamlit run app/main.py`, then open `http://localhost:8501`), or share your screen while the reviewer directs you. Give the reviewer a way to see the screen themselves if possible.
+## 2. Before the session (facilitator: Harsh / Devansh)
+1. Confirm whether reviewers are using the public Render deployment (`https://apexline-zjlr.onrender.com`, backed by hosted Neon PostgreSQL 18.7 read-only `apexline_app`) or a local session (`python -m streamlit run app/main.py`, `http://localhost:8501`). If using Render Free tier, allow ~30–60 s on initial cold start.
 2. Do not coach the reviewer. Answer only access problems.
 3. Give each reviewer this pack and the recording table (section 4).
-4. Keep the screenshots in `assets/screenshots/populated/` for comparison only.
+4. Keep automated QA captures (`assets/screenshots/redesign-qa/` and `assets/screenshots/populated/`) for engineering reference only; AI browser runs do not substitute for human sign-off.
 
 ## 3. Scenarios
 Mark each step PASS, FAIL or UNCLEAR. If the screen differs from "Expected", write what you saw.
@@ -27,10 +28,10 @@ Mark each step PASS, FAIL or UNCLEAR. If the screen differs from "Expected", wri
 ### UAT-01: F1 enthusiast explores the season and three races
 | # | Step | Expected |
 |---|---|---|
-| 1 | Open **Season Dashboard** | Cards: **24** Grand Prix Races, **4** Unique Winners, **702** Stationary Pit Stops, **821** Total Pit-Lane Records |
-| 2 | Read "Fastest Stationary Pit Stop" | **1.800 s**, Oscar PIASTRI, McLaren, Qatar Grand Prix; pit-lane transit **27.853 s** shown separately |
-| 3 | Look at the winners chart and table | Winners include Lando NORRIS, Oscar PIASTRI, Max VERSTAPPEN, George RUSSELL |
-| 4 | Open **Race Explorer**, pick **Round 1, Australian Grand Prix** | Melbourne, Temporary street circuit. Classification starts Lando NORRIS, Oscar PIASTRI, Max VERSTAPPEN |
+| 1 | Open **Season Dashboard** | Hero headline **THE 2025 GRID. DECODED.**; KPI cards: **24** Grand Prix Races, **4** Unique Winners, **702** Stationary Pit Stops, **821** Total Pit-Lane Records |
+| 2 | Read "Fastest Stationary Pit Stop" & "Season Spotlight" | **1.800 s**, Oscar PIASTRI, McLaren, Qatar Grand Prix; pit-lane transit **27.853 s** shown separately; Spotlight shows driver wins leader portrait, McLaren (`775 Pts`), and fastest stop |
+| 3 | Look at the winners cards, chart, and table | 24 round cards + chart + expandable ledger; winners include Lando NORRIS, Oscar PIASTRI, Max VERSTAPPEN, George RUSSELL |
+| 4 | Open **Race Explorer**, pick **Round 1, Australian Grand Prix** | Race Control banner + Melbourne, Temporary - Street. Top-3 Podium cards & classification start Lando NORRIS, Max VERSTAPPEN, George RUSSELL (note: check both podium order and full classification) |
 | 5 | **Pit Stops** tab | **82** pit-lane records, **34** stationary stops, fastest **2.300 s**; note about drive-through records without a box time |
 | 6 | **Tyre Strategy** tab | Warning that **5** stint records with invalid lap bounds are excluded; coloured bars per driver with INTERMEDIATE, HARD and MEDIUM in the legend; lap labels such as "30L" **readable on the green bars** |
 | 7 | **Weather Summary** tab | Air **15.7 °C**, track **18.9 °C** (max **19.4 °C**), humidity **78.4 %**, **Wet (Rain Observed)**, **178** observations |
@@ -46,7 +47,7 @@ Question: could you answer "who won, how did they pit, what was the weather" for
 | 2 | Read the race-by-race table | Round 1 Australian GP: Red Bull Racing, DNF, 46 laps. Round 8 Monaco: Racing Bulls, P8, 4 points |
 | 3 | Look at the finishing-position chart | Two team series (Red Bull Racing, Racing Bulls) |
 | 4 | Choose **Yuki TSUNODA (#22)** | DNFs **1**, Avg Classified Position **12.30**, Teams Raced For **2** (Racing Bulls, then Red Bull Racing) |
-| 5 | Open **Team Comparison** | **10** teams selected by default; charts for podiums, top-10 finishes and Grand Prix points; note that sprint points are excluded |
+| 5 | Open **Team Comparison** | **10** constructor banners with colour spectrum strip; charts for podiums, top-10 finishes and Grand Prix points; note that sprint points are excluded |
 | 6 | Remove every team from the selection | Message: "Select at least one team above to inspect comparisons." and no error |
 
 Question: are the transfer and the points rules explained clearly enough to trust the numbers?
@@ -54,7 +55,7 @@ Question: are the transfer and the points rules explained clearly enough to trus
 ### UAT-03: data analyst filters the Pit Wall and reads the context tables
 | # | Step | Expected |
 |---|---|---|
-| 1 | Open **Pit Wall Leaderboards** (no filters) | **821** pit-lane records, **702** stationary stops, fastest **1.800 s** |
+| 1 | Open **Pit Wall Leaderboards** (`THE PIT WALL`, no filters) | **821** pit-lane records, **702** stationary stops, fastest **1.800 s** |
 | 2 | Set **Race = Monaco Grand Prix** and **Team = McLaren** | **4** records, **4** stationary stops, fastest **2.200 s**; leaderboard shows Oscar PIASTRI and Lando NORRIS |
 | 3 | Clear the filters; open **Longest Valid Stints** | A bar chart of stint lengths in laps by driver and compound |
 | 4 | Open **Pit Stops by Race** | One bar per Grand Prix, from Australian to Abu Dhabi |
@@ -72,7 +73,7 @@ Question: would you be comfortable quoting these tables, given the caveats shown
 | 4 | Use **Refresh Cached Data** in the sidebar | Page reloads with the same numbers |
 | 5 | Facilitator stops the database, then you reload a page | A friendly "Unable to load ... from PostgreSQL" message. **No password, user or connection string is visible.** Sidebar says the database is unavailable |
 | 6 | Facilitator restarts the database; refresh | The app recovers |
-| 7 | Note anything confusing | Known observations to confirm or reject: technical column names such as `race_sample_size` in Pit Wall tables (DEF-008); tiny unreadable labels on one-lap tyre stints (DEF-009); a driver photo that may not load (DEF-006) |
+| 7 | Note anything confusing | Confirm that previously logged UI fixes hold cleanly: readable table headings on Pit Wall tabs (`DEF-008`), tiny 1–2 lap tyre stint bar text hidden with full details in hover (`DEF-009`), and driver headshot or SVG initials badge fallback (`DEF-006`). Report any remaining clarity issues honestly |
 
 Question: what was the first thing you did not understand?
 
@@ -98,6 +99,10 @@ Question: what was the first thing you did not understand?
 3. Update `docs/qa/RELEASE_CHECKLIST.md` row 4 and the tracker only after real sign-offs are recorded. State clearly if any scenario has no human reviewer yet.
 4. Send the filled recording tables to Devansh.
 
-## 6. Message to send to reviewers (copy and edit)
-> Hi <name>, I need about 15 minutes of your time to test ApexLine, our Formula 1 2025 analytics app, as part of final acceptance. I will share the app (or open it for you) and give you a short list of steps and what you should see. Please tell me honestly where something is wrong or confusing. You do not need to know how it was built. If you can, please also fill in the short form at the end and send it back to me. Thank you!
+## 6. Handover Messages
+**Internal handover (for Devansh & Harsh):**
+> ApexLine engineering, disposable PostgreSQL 16 verification (`78/78` pytest, `16/16` DB verifier, `0` CVEs on Python 3.12, `0` High Bandit findings), local responsive/accessibility Playwright QA (`1440×900`, `768×1024`, `390×844`, `axe-core`), and live Render verification on `https://apexline-zjlr.onrender.com` (`HTTP 200 ok` on `/_stcore/health`, 5 pages rendering `d013027` against hosted Neon `Apexline`) are complete on `devansh-final-verification`. Please coordinate human UAT (`UAT-01` through `UAT-04`) using the recording table in Section 4.
+
+**Message to send to reviewers (copy and edit):**
+> Hi <name>, I need about 15 minutes of your time to test ApexLine, our 2025 Formula 1 Pit Wall Analytics app, as part of final release acceptance. I will share the link (`https://apexline-zjlr.onrender.com` or local session) and a short checklist with expected numbers. Please tell me honestly if anything is unclear, slow, or looks wrong, and return the short sign-off form in Section 4. Thank you!
 > When: <date and time>  Where: <link or room>

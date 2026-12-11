@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import pytest
+from sqlalchemy.engine import make_url
 
 from src.config import Settings
 from src.transformation.normalizers import (
@@ -30,6 +31,8 @@ from tests.fixtures.openf1_samples import SAMPLE_MEETINGS, SAMPLE_SESSIONS
 
 def test_sqlalchemy_url_handles_special_password_characters(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("DB_HOST", raising=False)
+    monkeypatch.delenv("DB_PORT", raising=False)
     monkeypatch.setenv("DB_USER", "apexline_user")
     monkeypatch.setenv("DB_PASSWORD", "p@ss:w/rd#123?!")
     settings = Settings.from_env(env_file=tmp_path / "missing.env", project_root=tmp_path)
@@ -37,6 +40,46 @@ def test_sqlalchemy_url_handles_special_password_characters(monkeypatch: pytest.
     assert str(url.password) == "p@ss:w/rd#123?!"
     assert url.host == "127.0.0.1"
     assert url.port == 5433
+
+
+def test_def012_settings_env_isolation_across_dotenv_and_process_env(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for var in ("DATABASE_URL", "DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD"):
+        monkeypatch.delenv(var, raising=False)
+
+    # 1. Missing .env uses default host 127.0.0.1 and port 5433
+    monkeypatch.setenv("DB_USER", "apexline_user")
+    monkeypatch.setenv("DB_PASSWORD", "p@ss:w/rd#123?!")
+    missing_env = Settings.from_env(env_file=tmp_path / "missing.env", project_root=tmp_path).sqlalchemy_database_url()
+    assert missing_env.host == "127.0.0.1"
+    assert missing_env.port == 5433
+
+    # 2. Existing .env overrides defaults when process vars absent
+    for var in ("DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD"):
+        monkeypatch.delenv(var, raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "DB_HOST=127.0.0.1\nDB_PORT=5543\nDB_NAME=apexline\nDB_USER=apexline_user\nDB_PASSWORD=p@ss:w/rd#123?!\n",
+        encoding="utf-8",
+    )
+    from_dotenv = Settings.from_env(env_file=env_file, project_root=tmp_path).sqlalchemy_database_url()
+    assert from_dotenv.port == 5543
+    assert str(from_dotenv.password) == "p@ss:w/rd#123?!"
+
+    # 3. Explicit process env overrides .env cleanly
+    monkeypatch.setenv("DB_PORT", "5499")
+    monkeypatch.setenv("DB_HOST", "127.0.0.2")
+    from_proc = Settings.from_env(env_file=env_file, project_root=tmp_path).sqlalchemy_database_url()
+    assert from_proc.host == "127.0.0.2"
+    assert from_proc.port == 5499
+
+    # 4. Explicit DATABASE_URL takes precedence over DB_* fields
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://ro_user:SafePass99@db.local:5555/apexline")
+    from_dsn = make_url(str(Settings.from_env(env_file=env_file, project_root=tmp_path).sqlalchemy_database_url()))
+    assert from_dsn.host == "db.local"
+    assert from_dsn.port == 5555
+    assert str(from_dsn.password) == "SafePass99"
 
 
 def test_ut03_null_preservation_never_coerces_to_zero() -> None:

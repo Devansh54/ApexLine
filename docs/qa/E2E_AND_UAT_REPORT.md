@@ -2,8 +2,10 @@
 
 **Phase:** `P5` — System Integration, QA & Release Verification  
 **QA Coordinator:** Harsh  
-**Date:** 2026-12-08  
+**Date:** 2026-12-08 (historical baseline Sections 1–7); updated through 2026-12-10 (historical Sections 8–10; **final PR #5 state in Section 11** and `docs/qa/FINAL_ACCEPTANCE_REPORT.md`)
 **Environment:** Windows 11, Python 3.12.10, PostgreSQL 16.16 (`apexline-postgres` on `127.0.0.1:5433`), Streamlit 1.56.0, Plotly 6.7.0
+
+> **Reading Note:** Sections **1–10** preserve dated historical verification milestones chronologically (`57/57` -> `55/67` -> `67/67` -> `68/68` tests). **Section 11** (and `docs/qa/FINAL_ACCEPTANCE_REPORT.md`) records the final verified PR #5 baseline (`77/77` tests on commit `efc7957`).
 
 ---
 
@@ -303,4 +305,66 @@ python -m streamlit run app/main.py
 | Docker Compose start-up, health, persistence, restart, fresh clone | Devansh |
 | Human UAT-01 to UAT-04 | Human reviewers, coordinated by Harsh |
 | Hosted deployment | Blocked until infrastructure exists |
-| Keyboard and small-screen checks; Race Explorer team/driver filters; "Refresh Cached Data" button in a browser | Optional, not done |
+| Keyboard and small-screen checks; Race Explorer team/driver filters; "Refresh Cached Data" button in a browser | Optional, not done (desktop `DevToolsActivePort` unavailable on Windows host) |
+
+---
+
+## 10. Final Verification & Docker Fresh-Clone Audit (Windows 11, 2026-12-10)
+
+Executed against merged `main` (`abb2849`) and branch `devansh-final-verification` on **Windows 11, Python 3.12.10, Docker Desktop (`postgres:16.16`), Streamlit `1.68.0`, Plotly `6.9.0`, Pandas `3.1.2`, SQLAlchemy `2.1.10`, `psycopg 3.3.10`, `pytest 9.2.0`** (installed in a clean venv via `python -m pip install -r requirements.txt -c constraints.txt`, `pip check` exit `0`).
+
+### 10.1 Docker Fresh-Clone Verification (Class C)
+- Verified `D:\Coorix\ApexLine-final-verification` against disposable `apexline-postgres-fresh` (`127.0.0.1:5543`, volume `apexline_pgdata_fresh`).
+- Staged `125` raw files (`2,176,472` bytes), ran `python -m src.database.pipeline` twice (exit `0`), verified `scripts/verify_2025_load.py` (`16/16 PASS`, `702` stationary stops, `9` invalid stints, `5/5` views).
+- Verified `/_stcore/health` (`200 ok`), container restart recovery, database outage friendly error handling (password redacted), volume persistence across `docker compose down` / `up -d --wait`, and clean teardown deleting only `apexline_pgdata_fresh` while leaving `apexline-postgres`, `apexline_pgdata`, `courtiq_postgres`, and `pharmasense-db` untouched (`DOCKER_FRESH_CLONE_VERIFICATION.md`).
+
+### 10.2 Regression & Defect Verification
+- Initial `main` (`abb2849`) run on port `5543` uncovered **DEF-012** (`test_sqlalchemy_url_handles_special_password_characters` failed `5543 != 5433` due to env bleed from integration `.env` load). Fixed in `tests/unit/test_transformation_and_validation.py`.
+- Resolved **DEF-005** in `tests/regression/test_e2e_p5.py`: `_require_populated_season_for_perf()` enforces populated counts (`24` / `479` / `821`), clears caches before cold runs, logs environment/timings, and is verified by `test_def005_performance_guard_rejects_empty_and_unavailable_db`.
+- Resolved **DEF-007** by adding verified Python 3.12 `constraints.txt`.
+- Reproduced **DEF-010** (`ModuleNotFoundError: No module named 'app'` under plain `sys.path`), verified canonical `python -m streamlit run app/main.py` works cleanly.
+- Checked **DEF-006** on networked Windows: `20/20` non-null `headshot_url` entries from `media.formula1.com` returned `HTTP 200` (`#43` Franco Colapinto has no URL).
+- Confirmed **DEF-008** (raw snake_case columns in `pit_wall.py` Q21/Q25/Q26 & leaderboards) and **DEF-009** (`56` short stints `<= 2` laps in Australia GP) and routed minimal fix proposals to Nilakshi without altering `app/`.
+- **Clean-venv full regression (`pytest -q` on `-c constraints.txt`):** **68 passed, 0 failed, 0 skipped** (`33.84s`).
+- Live Chrome DevTools inspection (`DevToolsActivePort`) was unavailable on the Windows host, so Windows interactive browser screenshots/keyboard checks were not performed; automated `AppTest`, `14/14` contract checks, and live HTTP checks verified runtime behaviour.
+
+### 10.3 Repeated Populated Performance & SQL Timings (Windows 11, Class C)
+Method: Clean `-c constraints.txt` venv against `apexline-postgres` (`127.0.0.1:5433`), `5` cycles of (`cache_data.clear()` + `cache_resource.clear()` -> `1` cold `AppTest` render + `5` warm renders = `5` cold & `25` warm per page); `5` runs per SQL query (`EXPLAIN ANALYZE`, median & range).
+
+| Page / Target | Cold Median (min–max) ms | Warm Median (min–max) ms |
+|---|---:|---:|
+| Season Dashboard | 279.3 (150.6–580.7) | 168.3 (103.9–268.9) |
+| Race Explorer | 485.4 (408.9–508.4) | 352.4 (286.7–471.0) |
+| Driver Profile | 273.8 (268.6–305.8) | 247.1 (193.0–385.3) |
+| Team Comparison | 401.5 (213.1–445.3) | 355.3 (182.5–446.2) |
+| Pit Wall Leaderboards | 409.0 (362.7–424.5) | 302.8 (247.0–382.5) |
+
+- **Race Explorer Filter Rerun (Monaco, 5 runs):** median `236.0 ms` (`196.3–332.3 ms`)
+- **Race Explorer Cache Refresh (5 runs):** median `392.7 ms` (`324.0–420.3 ms`)
+- **All 26 SQL Queries (`Q01`–`Q26`, 5 runs each):** median `0.034 ms` (`Q02`) to `2.655 ms` (`Q21`), worst single run `2.799 ms`.
+- **All 14 UI Contracts (`src/analytics/contracts.py`):** executed directly against `apexline`, all `14/14` returned expected non-empty row/column schemas.
+- **Human UAT-01 to UAT-04 (`docs/qa/UAT_REVIEWER_PACK.md`):** remains **PENDING human reviewer execution and sign-off**.
+
+---
+
+## 11. Final Defect Resolution, Security Audit & Repeated Regression (2026-12-10)
+
+Authorized final pass resolved the remaining open items (`DEF-006`, `DEF-008`, `DEF-009`, `DEF-010`), declared direct `Pillow>=11.0,<14.0` in `requirements.txt`, and expanded regression test coverage to **77 tests**:
+- **`DEF-006` (`app/components/ui_helpers.py`, `app/pages/driver_profile.py`):** Hardened `load_driver_headshot_bytes()` with strict `https://media.formula1.com` allowlist, embedded credential/non-443 port/raw-IP rejection, `socket.getaddrinfo()` public-IP precheck (with residual DNS-rebinding TOCTOU window explicitly documented in `FINAL_ACCEPTANCE_REPORT.md` Section 3.3 rather than claiming absolute SSRF immunity), `_RestrictedRedirectHandler` (`<= 3` hops within allowlisted domain & public IPs), bounded `512 KiB` streaming reader (`16 KiB` chunks), `2048×2048` & `DecompressionBombWarning` guards, `@st.cache_data(ttl=3600, max_entries=64)` caching, and `build_driver_avatar_svg()` badge fallback. Verified across 17 deterministic security unit tests + all `20/20` real headshots `HTTP 200`.
+- **`DEF-008` (`app/components/ui_helpers.py`, `app/pages/pit_wall.py`):** Replaced snake_case SQL column headers across all Pit Wall tables and stacked `Q21`/`Q25`/`Q26` full-width to eliminate desktop horizontal truncation while omitting `band_order` and preserving values and observational caveats.
+- **`DEF-009` (`app/components/charts.py`):** Bar text labels on valid tyre stints now render only when `stint_laps >= 3` while keeping full lap details in `hovertemplate`.
+- **`DEF-010` (`app/main.py`):** Added idempotent `_PROJECT_ROOT` (`Path(__file__).resolve().parents[1]`) resolution before `from app...`. Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` returned HTTP `200 ok` on `/_stcore/health`, and live Playwright Chrome loaded the app directly from plain `streamlit run app/main.py`.
+- **Static & Security Scans:** `compileall` (`exit 0`); targeted `ruff` across all modified/regression files (`All checks passed!`); `bandit -r app src scripts -ll` (`0` High, `0` UI URL warnings, `2` low-confidence fixed-table SQL-loop notices in `loader.py` & `verify_2025_load.py`); `pip-audit -r constraints.txt` on Python 3.12 (`No known vulnerabilities found`).
+- **Full Regression (`pytest` executed twice sequentially):** **`77 collected, 77 passed, 0 failed, 0 skipped`** (`26.34s` and `25.80s`).
+- **Live Browser Verification (Playwright + Headless Google Chrome on Windows 11, `assets/screenshots/final-qa/`):** Verified all 5 populated pages on Desktop (`1440×900`), Tablet (`768×1024`), and Mobile (`390×844`) with `horizontalOverflow: False`, keyboard `Tab` focus movement, live `#30` Lawson PNG headshot & `#43` Colapinto SVG badge (`0` broken images), `0` `1L`/`2L` bar labels on Australia Tyre Strategy SVG, clean Pit Wall Q21–Q26 tables with zero snake_case leaks, Team Comparison empty prompt, `Refresh Cached Data`, and DB outage friendly error (`0` secret leaks). *(Note: on `768×1024` tablet width with sidebar expanded, KPI labels show minor ellipsis while page `scrollWidth` stays `768px`; screen-reader AT audit was not performed.)*
+- **Post-Fix Repeated Windows `AppTest` Performance (`5` cold + `25` warm runs per page):** Season Dashboard (`105.9` cold / `32.6 ms` warm), Race Explorer (`307.8` / `213.6 ms`), Driver Profile (`179.7` / `96.0 ms`), Team Comparison (`276.7` / `222.3 ms`), Pit Wall (`314.1` / `158.9 ms`), Monaco Filter Rerun (`230.7 ms`), Cache Refresh (`252.8 ms`).
+- **Clean Final Commit Docker Acceptance (`apexline-postgres-final-qa` on `127.0.0.1:5543`):** recorded in `docs/qa/FINAL_ACCEPTANCE_REPORT.md` and `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`.
+
+---
+
+## 12. UI Redesign & Final Release-Closure Verification (2026-12-11, `d013027`)
+
+- **UI Redesign (`d013027`):** Implemented `.streamlit/config.toml`, `app/components/theme.py`, `assets/apexline_mark.svg`, `style_apexline_chart()` in `app/components/charts.py`, redesigned navigation shell & all 5 pages, and added `test_redesign_plotly_theme_and_html_escaping` (`0` modifications to `src/`, `sql/`, `requirements.txt`, or `constraints.txt`).
+- **Automated Regression & Security (Disposable Docker PG16 `127.0.0.1:5543`):** `compileall` (`exit 0`), targeted `ruff` (`All checks passed!`), `pip check` (`No broken requirements found.`), Python 3.12 `pip-audit -r constraints.txt` (`No known vulnerabilities found`), `bandit -r app src scripts -ll` (`0` High across `5,050` LOC; `2` low-confidence fixed-table SQL notices in `loader.py` & `verify_2025_load.py`), `python -m src.database.pipeline` (`exit 0`), `scripts/verify_2025_load.py` (`16/16 PASS`), and `python -m pytest -q` (**`78 collected, 78 passed, 0 failed, 0 skipped`** in `52.19s`). Real `apexline-postgres`/`apexline_pgdata` untouched; `0` tests executed against Neon.
+- **Browser & `axe-core` Accessibility QA (Read-Only `apexline_ro` on Disposable `5543`):** Captured `18` Playwright Chrome screenshots (`assets/screenshots/redesign-qa/`) across `1440×900`, `768×1024`, and `390×844` (`0` horizontal overflow, `0` broken images, `0` raw HTML blocks, `#43` SVG fallback, Team empty state, `Refresh Cached Data`, and DB outage error panel). `axe-core` WCAG 2.0/2.1 A/AA + Tab focus audit found `0` contrast, alt-text, form-label, button-name, or heading-order violations in ApexLine code (`3` upstream Streamlit `1.68.0` sidebar nav notices noted; screen-reader AT audit not performed).
+- **Render & Neon Live Verification Status:** Public Render service `https://apexline-zjlr.onrender.com` was verified live (`HTTP 200 ok` on `/_stcore/health` via `curl.exe`), and headless Chrome Playwright verified all 5 pages (`d013027`), `#30` Lawson headshot / `#22` Tsunoda transfer / `#43` Colapinto SVG fallback, Team Comparison dynamic colours & empty state, Pit Wall Monaco + McLaren filters, and tablet/mobile `0` overflow (`assets/screenshots/final-release-qa/`). *(An earlier probe had tested the misspelled `apexline-zj1r.onrender.com` URL and hit `404 no-server`.)* Direct Neon PG 18.7 SQL `apexline_app` grant re-check (no Neon DSN in workspace `.env`) and Human UAT (`UAT-01`–`UAT-04`) remain pending.

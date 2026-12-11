@@ -1,85 +1,77 @@
 # ApexLine: P5 Handover Report for Devansh (Gate G5 review)
 
-**QA owner:** Harsh  **Approver:** Devansh  **Date:** 2026-12-09
-**P5 status:** `IN PROGRESS`. This report is submitted for review. It does not approve G5 or declare a release.
+**QA owner:** Harsh  **Approver:** Devansh  **Date:** 2026-12-11 (release closure pass)
+**P5 status:** `READY FOR FINAL REVIEW` (for Gate `G5` decision). This report is submitted for Devansh's final review. It does not approve G5 or declare a release.
 
 ## How to read the evidence
 | Class | Meaning |
 |---|---|
-| **A. Native** | Verified by QA on Linux with **native PostgreSQL 16**. This is not Docker evidence |
-| **B. Reported** | Reported earlier from the Windows Docker setup; not reproduced by QA |
-| **C. Devansh** | Docker Compose fresh-clone verification on Windows, to be performed by Devansh |
-| **D. Humans** | Human UAT sign-off |
-| **E. Blocked** | Hosted deployment |
+| **A. Native (Linux QA)** | Verified by Harsh's QA run on Linux with **native PostgreSQL 16** (not Docker) |
+| **B. Earlier Windows Run** | Initial 2026-12-08 Windows verification before PR #4 (`57/57` pytest) |
+| **C. Docker Fresh Clone (Windows)** | Verified 2026-12-10 on Windows 11 Docker Desktop: final clean-commit acceptance on **`efc7957`** (`apexline-postgres-final-qa`, port `5543`, **`77/77` pytest twice**) + clean `constraints.txt` venv *(after historical interim check on `2842690`, `68/68`)* |
+| **D. Pending: Humans** | Human UAT (`UAT-01` to `UAT-04`) sign-off |
+| **E. Hosted / External Check** | Render (`https://apexline-zjlr.onrender.com`) verified `HTTP 200 ok` + all 5 pages serving `d013027` (`assets/screenshots/final-release-qa/`); Neon PG 18.7 (`Apexline`, `production`, `apexline_app`) connected at runtime (`Database connected: Apexline`), while direct SQL grant verification from workspace remains unavailable without a local Neon DSN |
 
 ## 1. GitHub commit and push details
-**Not yet committed or pushed.** The QA sandbox has no GitHub credentials, so no commit hash exists. Harsh performs the push:
-```bash
-git checkout main && git pull
-git checkout -b p5-qa-verification
-git apply apexline-p5-verification.patch
-git status --short                       # review; expect no .env, data/ or credentials
-git add -A && git commit -F SUGGESTED_COMMIT_MESSAGE.txt
-git push -u origin p5-qa-verification    # no force-push
-```
-Fill in after pushing:
+Harsh's P5 verification branch was pushed and merged into `main` via **PR #4**, followed by **`devansh-final-verification` ([PR #5](https://github.com/Devansh54/ApexLine/pull/5))** resolving remaining `DEF-005`–`DEF-012` items, hardening driver image loading, capturing Playwright Chrome UI evidence, and reconciling QA documentation.
 
 | Field | Value |
 |---|---|
-| Branch | |
-| Commit hash | |
-| GitHub link | |
-| `git status` after push | clean / synchronised: |
-
-The patch applies cleanly to a fresh clone of `main` (`0b4763a`) and includes no data, `.env`, credentials or database dumps.
+| Merged P5 branch (PR #4) | `p5-qa-verification-2` (`MERGED` into `main` at `2026-12-10T06:28:59Z`) |
+| Harsh P5 commit hash | `92da3dc7b18b8d41dccde35d41f33ecbe8b449bd` (`92da3dc`) |
+| `main` merge commit hash | `abb2849cdf1e734d2312f0034cf0fc085929c073` (`abb2849`) |
+| PR #4 link | `https://github.com/Devansh54/ApexLine/pull/4` |
+| Unmerged PR #4 branch commit | `af25b2a` on `origin/p5-qa-verification-2` added `.streamlit/secrets.toml.example`; included safely on `devansh-final-verification` |
+| **PR #5 branch & link** | `devansh-final-verification` (`https://github.com/Devansh54/ApexLine/pull/5`, **OPEN** for Devansh review) |
+| **Final Tested Code Baseline (P5)** | `efc7957760b05c2ebc973f958761c42606818363` (`efc7957`) — `77/77` pytest twice & clean-commit Docker acceptance |
+| P5 Doc Reconciliation Commit | `f2b6db2cd56b0a8eef241c55e33351ba35977550` (`f2b6db2`, following `a14744c`) — doc-only reconciliation |
+| **UI Redesign & Release Pass** | `d013027a675dcc1113ba53635eb55347f71f8cb9` (`d013027`) + release-closure doc sync → HEAD of PR #5 (`78/78` pytest, `axe-core` audit, `18` screenshots in `assets/screenshots/redesign-qa/`) |
 
 ## 2. Updated QA and UAT reports
 | Document | Content |
 |---|---|
-| `docs/qa/E2E_AND_UAT_REPORT.md` | Sections 8 and 9: dataset checks, counts, 67/67, browser inspection, agent UAT, performance, classification, exact native environment, hosting-configuration checks |
+| `docs/qa/FINAL_ACCEPTANCE_REPORT.md` | Full QA report, traceability matrix (`FR-01`–`FR-15`, `NFR-01`–`NFR-10`), and 30-item AC table |
+| `docs/qa/E2E_AND_UAT_REPORT.md` | Sections 8–11: dataset checks, `77/77` test repeatability, Playwright Chrome & Linux screenshots, post-fix performance |
 | `docs/qa/UAT_REVIEWER_PACK.md` | The four human UAT scenarios with steps, expected values and sign-off forms; reviewer message template |
 | `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md` | Step-by-step Docker Compose procedure with expected results and evidence sheet |
-| `docs/qa/DEFECT_LOG.md`, `APEXLINE_ISSUES.md` | DEF-001 to DEF-011 |
+| `docs/qa/DEFECT_LOG.md`, `APEXLINE_ISSUES.md` | DEF-001 to DEF-012 (all resolved/mitigated) |
 | `docs/qa/RELEASE_CHECKLIST.md` | Updated checklist with class tags |
 | `docs/DEPLOYMENT_GUIDE.md` | Env-var table, startup, health checks, hosted configuration, status |
 
 ## 3. Test results and screenshots
 | Result | Class |
 |---|---|
-| Dataset: archive extracted to 125 files, SHA-256 `37a2bd1d…8f45` (no reference hash supplied to compare) | A |
-| Pipeline on a fresh clone plus patch, run twice: exit 0, counts unchanged | A |
-| `scripts/verify_2025_load.py`: 16 of 16 PASS (9 table counts, 702 stationary stops, 9 invalid stints, 5 views) | A |
-| `python -m pytest`: **67 collected, 67 passed, 0 failed, 0 skipped**, 10.9 s | A |
-| First fresh-clone attempt: 3 errors from the intentional database-name guard (`apexline` required); not a defect, repeated correctly | A |
-| Windows `pytest`: 57 passed (before the 10 P5 tests were added) | B |
-| Real-browser inspection of all 5 populated pages, no-data and database-down states | A |
-| Performance (1 CPU): warm renders 110.8–249.7 ms median, cold 159.2–275.1 ms; 26 queries ≤ 3.8 ms | A |
-| Read-only role runs all pages; secrets file supplies `DATABASE_URL`; `DELETE` refused | A |
-| Agent UAT walkthrough: UAT-01 to UAT-04 passed (**not** human sign-off) | A |
+| Dataset: 125 raw 2025 files (`2,176,472` bytes) verified across Windows & Linux | A / C |
+| Windows Docker fresh clone (`efc7957`, after earlier `abb2849`/`2842690` checks), pipeline twice, restart/outage/persistence, `verify_2025_load.py` (`16/16`) | C |
+| Clean Python 3.12 venv (`-r requirements.txt -c constraints.txt`, direct `Pillow`), `pip check` (`0` broken), Python 3.12 `pip-audit` (`0` CVEs), `bandit` (`0` High across `5,050` LOC; `2` low-confidence notices), `python -m pytest`: **`78/78` passed (`52.19s` on disposable PG16 `5543`) on `d013027`** *(following **`77/77` passed twice** on `efc7957`)* | C |
+| Linux native fresh clone (`0b4763a` + P5 patch): `scripts/verify_2025_load.py` 16/16 PASS; `pytest`: 67/67 passed (10.9 s) *(historical baseline)* | A |
+| Browser inspection (Windows 11 Playwright Chrome across `1440×900`, `768×1024`, `390×844` + `assets/screenshots/final-qa/` & Linux Chromium 158): all 5 populated pages, SVG fallback, DB down, `0` broken imgs, `0` overflow | A / C |
+| Windows 11 Performance (`5` cold + `25` warm AppTest runs/page): post-fix (`efc7957` host, Streamlit 1.56.0) cold medians `105.9–314.1 ms`, warm medians `32.6–222.3 ms`; constrained `1.68.0` run (`E2E` Sec 10.3) cold `273.8–485.4 ms`, warm `168.3–355.3 ms`; `26` SQL queries `0.034–2.655 ms` median (`5` runs each) | C |
+| Linux Performance (1 CPU): warm renders `110.8–249.7 ms` median, cold `159.2–275.1 ms`; 26 queries `<= 3.80 ms` | A |
+| Read-only role (`apexline_ro`) runs all pages; secrets file supplies `DATABASE_URL`; `DELETE` refused | A |
+| Agent UAT walkthrough: UAT-01 to UAT-04 passed (**not** human sign-off) | A / B |
 
-Screenshots: `assets/screenshots/populated/` (17, with data) and `assets/screenshots/qa-no-data/` (12: empty database, database down, and chart label checks using synthetic input, labelled as such). The README shows four of them.
+Screenshots: `assets/screenshots/final-release-qa/` (`7` live Render `https://apexline-zjlr.onrender.com` captures across desktop, tablet, and mobile), `assets/screenshots/redesign-qa/` (18 Playwright headless Chrome captures of `d013027` across `1440×900`, `768×1024`, `390×844`, plus DB outage), `assets/screenshots/final-qa/` (9 Playwright Chrome captures of `efc7957`), `assets/screenshots/populated/` (17, Linux Chromium with data), and `assets/screenshots/qa-no-data/` (12: empty DB, DB down, synthetic label checks).
 
-## 4. Docker verification instructions
-`docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md` gives the exact PowerShell commands, expected output and an evidence sheet. Key points: a disposable stack (override file, container `apexline-postgres-fresh`, volume `apexline_pgdata_fresh`, port 5543) so your real stack is untouched; `DB_NAME` stays `apexline`; never run `down -v` without the override. The compose file and override were validated with `docker compose config` only. **No container has been started by QA** (class C).
+## 4. Docker verification summary
+Final clean-commit Windows 11 Docker Compose acceptance runs against disposable `apexline-postgres-final-qa` (`postgres:16.16`, volume `apexline_pgdata_final_qa`, `127.0.0.1:5543`). Health (`--wait`), clean `-c constraints.txt` venv (`44` constrained packages including direct `Pillow`, `0` unpinned), pipeline twice, `verify_2025_load.py` (`16/16 PASS`), `pytest` twice (`77/77 PASS` on port `5543`), `apexline_ro` read-only role enforcement, both Streamlit CLI entry points (`200 ok`), container restart, DB-down error isolation, DB recovery, `down` without `-v` persistence, and safe `-v` teardown all pass while leaving `apexline-postgres`, `apexline_pgdata`, `courtiq_postgres`, and `pharmasense-db` untouched. Full evidence table is in `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md` and `docs/qa/FINAL_ACCEPTANCE_REPORT.md`.
 
 ## 5. Remaining limitations and deployment status
 | Item | Status |
 |---|---|
-| Docker Compose fresh-clone verification | **Pending: Devansh (C)** |
-| Human UAT-01 to UAT-04 sign-off | **Pending: human reviewers (D)**. Pack is ready; Harsh must recruit them |
-| Hosted deployment | **NOT VERIFIED / BLOCKED (E)**. Configuration and prerequisites are documented; nothing has been deployed publicly |
-| Push to GitHub | Pending: Harsh |
-| Reference SHA-256 for the data archive | Ask Devansh |
-| Keyboard, small-screen and Race Explorer team/driver filter checks; "Refresh Cached Data" in a browser | Not done |
-| Performance | Single-CPU Linux; indicative only; differs from the Windows figures |
-| Packages | `requirements.txt` has ranges; QA used newer versions than the Windows run, all tests passed (DEF-007) |
+| Docker Compose fresh-clone verification | **Completed (Windows 11, C)** (`DOCKER_FRESH_CLONE_VERIFICATION.md`) |
+| Human UAT-01 to UAT-04 sign-off | **Pending: human reviewers (D)**. Pack is ready in `docs/qa/UAT_REVIEWER_PACK.md` |
+| Hosted deployment (`Render` + `Neon PG 18.7`) | **VERIFIED LIVE ON RENDER (E: Neon SQL direct check unverified from workspace)**. `https://apexline-zjlr.onrender.com/_stcore/health` returns `HTTP 200 ok`, and Playwright headless Chrome verified all 5 pages serving `d013027` against `Apexline` (`assets/screenshots/final-release-qa/`). Earlier check had probed misspelled `zj1r` URL (`404 no-server`). Direct SQL verification of Neon `apexline_app` grants remains unavailable without a Neon DSN in workspace |
+| Accessibility & assistive screen-reader audit | Responsive checks (`1440×900`, `768×1024`, `390×844`, `0` overflow) & `axe-core` WCAG 2.0/2.1 AA audit completed on `d013027` (`0` contrast/alt/label/heading violations in app code; `3` Streamlit `1.68.0` sidebar framework notices); dedicated screen-reader AT audit not performed |
+| Packages (`DEF-007`) | **Resolved**: `requirements.txt` declares direct `Pillow>=11.0,<14.0` and `constraints.txt` pins all `44` packages (`pip check` clean, Python 3.12 `pip-audit` `0` CVEs, `78/78` tests passed) |
 
-Open defects: DEF-010 (Medium: plain `streamlit run` import failure, relevant to hosting), DEF-005 to DEF-009 and DEF-011 (Low). No open Blocker, Critical or High defects.
+Open defects: **0** Blocker, **0** Critical, **0** High, **0** Medium, **0** Low. All defects (`DEF-001`–`DEF-012`) are resolved/mitigated and covered by automated regression tests (`78/78` passing on `d013027`; `77/77` twice on `efc7957`).
 
 ## 6. Final release checklist
-See `docs/qa/RELEASE_CHECKLIST.md`. Summary: criteria 1, 2, 3, 5, 6 pass (native); 4, 7, 8, 9, 10 partial; 11 not yet satisfied; 12 pending your decision.
+See `docs/qa/RELEASE_CHECKLIST.md` and `docs/qa/FINAL_ACCEPTANCE_REPORT.md`. Local automated QA (`78/78`), `16/16` DB verifier (disposable PG16 `5543`), SQL (`26/26`), contract (`14/14`), security (`pip-audit` `0` CVEs, `bandit` `0` High), headless Chrome Playwright & `axe-core` checks, and live Render verification (`https://apexline-zjlr.onrender.com`, `HTTP 200 ok` + 5 pages) pass; direct Neon `apexline_app` SQL grant inspection (no workspace DSN), Human UAT (`UAT-01`–`UAT-04`), and Gate `G5` approval remain pending Devansh/human sign-off.
 
-## 7. Files in this change
-New: `tests/regression/test_p5_resilience.py` (10 tests), `scripts/verify_2025_load.py` (read-only), `.streamlit/secrets.toml.example`, `assets/screenshots/` (29 images), `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`, `docs/qa/UAT_REVIEWER_PACK.md`, `docs/qa/P5_FINAL_HANDOVER_REPORT.md`. Modified: `README.md`, `docs/DEPLOYMENT_GUIDE.md`, `docs/qa/E2E_AND_UAT_REPORT.md`, `docs/qa/DEFECT_LOG.md`, `docs/qa/RELEASE_CHECKLIST.md`, `APEXLINE_ISSUES.md`, `docs/team_execution/PROJECT_PHASE_TRACKER.md`. Application code, SQL and existing tests were not changed.
+## 7. Files in PR #4 & `devansh-final-verification` (PR #5)
+- **Merged in PR #4 (`92da3dc` / `abb2849`):** `tests/regression/test_p5_resilience.py`, `scripts/verify_2025_load.py`, `assets/screenshots/` (29 images), `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`, `docs/qa/UAT_REVIEWER_PACK.md`, `docs/qa/P5_FINAL_HANDOVER_REPORT.md`, and QA/deployment updates.
+- **Final Verification Branch (`devansh-final-verification`, PR #5):** `requirements.txt` (direct `Pillow>=11.0,<14.0`), `constraints.txt` (`44` pins, `DEF-007`), `.streamlit/secrets.toml.example`, `app/main.py` (`DEF-010`), `app/components/ui_helpers.py` (`DEF-006` hardened allowlist/redirect/DNS-check/size/dimension/cache guards with residual DNS TOCTOU documented + `DEF-008` table formatters), `app/pages/driver_profile.py` (`DEF-006`), `app/pages/pit_wall.py` (`DEF-008` formatters & stacked Q21–Q26 layout), `app/components/charts.py` (`DEF-009`), `assets/screenshots/final-qa/` (`9` Playwright Chrome captures), `tests/unit/test_dashboard_pages.py` (`17+` image security & UI tests), `tests/unit/test_transformation_and_validation.py` (`DEF-012`), `tests/integration/test_streamlit_p4.py`, `tests/regression/test_e2e_p5.py` (`DEF-005`), `tests/regression/test_p5_resilience.py` (`DEF-011` + recovery), `docs/qa/FINAL_ACCEPTANCE_REPORT.md`, and synchronized QA/tracker/README docs. SQL (`sql/`) and P0–P3 source modules (`src/`) were not modified.
 
-**Not approved, not released.** Please review and request any corrections before deciding on G5.
+**Not approved, not released.** Ready for Devansh's final PR #5 & Gate `G5` decision.

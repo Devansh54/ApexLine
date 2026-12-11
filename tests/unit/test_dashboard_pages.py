@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+from email.message import Message
+from io import BytesIO
 import ast
 import math
 from pathlib import Path
+import runpy
+import socket
 import sys
+from typing import Any
+import urllib.error
+import urllib.request
 
 import pandas as pd
+from PIL import Image
 import plotly.graph_objects as go
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -16,14 +24,25 @@ from app.components.charts import (
     build_driver_position_chart,
     build_tyre_strategy_chart,
     prepare_valid_stints_for_chart,
+    style_apexline_chart,
 )
+from app.components.theme import bytes_or_svg_to_img_tag
 from app.components.ui_helpers import (
     COMPOUND_COLORS,
+    build_driver_avatar_svg,
     build_team_color_map,
     classify_result_status,
     format_classification_table,
     format_decimal,
+    format_fastest_stops_table,
+    format_longest_stints_table,
+    format_pit_stops_by_race_table,
     format_pit_stops_table,
+    format_strategy_comparison_table,
+    format_temp_band_pit_table,
+    format_weather_condition_pit_table,
+    get_cached_driver_headshot_bytes,
+    load_driver_headshot_bytes,
     normalize_hex_color,
 )
 import app.data_access.analytics as analytics_data_access
@@ -474,3 +493,315 @@ def test_pages_handle_database_error_without_traceback_or_secrets(monkeypatch: p
     assert len(app.error) == 1
     assert "internal_secret_token_xyz" not in app.error[0].value
     assert "apexline-postgres" in app.error[0].value
+
+
+def _valid_png_bytes(width: int = 4, height: int = 4) -> bytes:
+    buf = BytesIO()
+    Image.new("RGB", (width, height), color=(225, 6, 0)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+class _FakeHTTPSHandler(urllib.request.HTTPSHandler):
+    """Test handler mimicking urllib HTTPS responses and 302 redirects without real sockets."""
+
+    def __init__(self, routes: dict[str, Any]) -> None:
+        super().__init__()
+        self.routes = routes
+        self.calls: list[str] = []
+
+    def https_open(self, req: urllib.request.Request):  # noqa: ANN201
+        self.calls.append(req.full_url)
+        outcome = self.routes[req.full_url]
+        if isinstance(outcome, Exception):
+            raise outcome
+        status, headers_dict, body = outcome
+        msg = Message()
+        for k, v in headers_dict.items():
+            msg[k] = v
+        resp = urllib.response.addinfourl(BytesIO(body), msg, req.full_url, code=status)
+        resp.msg = "Redirect" if 300 <= status < 400 else "OK"
+        return resp
+
+
+def _mock_public_dns(monkeypatch: pytest.MonkeyPatch, ip: str = "93.184.216.34") -> None:
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, *args, **kwargs: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))],
+    )
+
+
+def test_def006_image_loader_security_allowlist_redirects_limits_and_validation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    png_bytes = _valid_png_bytes()
+    _mock_public_dns(monkeypatch)
+
+    # 1. Valid allowed-host image succeeds
+    handler = _FakeHTTPSHandler(
+        {"https://media.formula1.com/ok.png": (200, {"Content-Type": "image/png", "Content-Length": str(len(png_bytes))}, png_bytes)}
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/ok.png", extra_handlers=(handler,)) == png_bytes
+
+    # 2. Missing URL variants return None without network IO
+    assert load_driver_headshot_bytes(None) is None
+    assert load_driver_headshot_bytes("   ") is None
+    assert load_driver_headshot_bytes(float("nan")) is None
+
+    # 3. Invalid schemes, embedded credentials, and non-443 ports rejected before network
+    for bad_url in (
+        "http://media.formula1.com/ok.png",
+        "file:///etc/passwd",
+        "ftp://media.formula1.com/ok.png",
+        "https://user:secret@media.formula1.com/ok.png",
+        "https://media.formula1.com:8443/ok.png",
+    ):
+        assert load_driver_headshot_bytes(bad_url) is None
+
+    # 4. Unapproved hostnames & raw IPs rejected before network
+    assert load_driver_headshot_bytes("https://evil.example/ok.png") is None
+    assert load_driver_headshot_bytes("https://151.101.1.1/ok.png") is None
+
+    # 5. Private / loopback / link-local / IPv4-mapped loopback DNS results blocked
+    for unsafe_ip in ("127.0.0.1", "10.0.0.5", "169.254.169.254", "::1", "::ffff:127.0.0.1"):
+        _mock_public_dns(monkeypatch, ip=unsafe_ip)
+        assert load_driver_headshot_bytes("https://media.formula1.com/ok.png", extra_handlers=(handler,)) is None
+
+    # DNS failure fails closed
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *args, **kwargs: (_ for _ in ()).throw(socket.gaierror("fail")))
+    assert load_driver_headshot_bytes("https://media.formula1.com/ok.png", extra_handlers=(handler,)) is None
+
+    _mock_public_dns(monkeypatch)
+
+    # 6. Redirect to unapproved hostname or localhost must be blocked without contacting target
+    redirect_evil = _FakeHTTPSHandler(
+        {
+            "https://media.formula1.com/redir_evil.png": (302, {"Location": "https://evil.example/pwn.png"}, b""),
+            "https://evil.example/pwn.png": (200, {"Content-Type": "image/png"}, png_bytes),
+        }
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/redir_evil.png", extra_handlers=(redirect_evil,)) is None
+    assert "https://evil.example/pwn.png" not in redirect_evil.calls
+
+    # 7. Allowed relative/same-host HTTPS redirect succeeds cleanly
+    redirect_ok = _FakeHTTPSHandler(
+        {
+            "https://media.formula1.com/old.png": (302, {"Location": "/v2/new.png"}, b""),
+            "https://media.formula1.com/v2/new.png": (200, {"Content-Type": "image/png"}, png_bytes),
+        }
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/old.png", extra_handlers=(redirect_ok,)) == png_bytes
+
+    # 8. HTTP failure returns None cleanly
+    http_fail = _FakeHTTPSHandler(
+        {"https://media.formula1.com/404.png": urllib.error.HTTPError("https://media.formula1.com/404.png", 404, "Not Found", {}, None)}
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/404.png", extra_handlers=(http_fail,)) is None
+
+    # 9. Request timeout returns None cleanly
+    timeout_handler = _FakeHTTPSHandler({"https://media.formula1.com/slow.png": TimeoutError("timed out")})
+    assert load_driver_headshot_bytes("https://media.formula1.com/slow.png", extra_handlers=(timeout_handler,)) is None
+
+    # 10. Missing Content-Type still succeeds when bytes verify as real image
+    no_ctype = _FakeHTTPSHandler({"https://media.formula1.com/noctype.png": (200, {}, png_bytes)})
+    assert load_driver_headshot_bytes("https://media.formula1.com/noctype.png", extra_handlers=(no_ctype,)) == png_bytes
+
+    # 11. Invalid non-image bytes / HTML Content-Type rejected cleanly
+    html_resp = _FakeHTTPSHandler({"https://media.formula1.com/html": (200, {"Content-Type": "text/html"}, b"<html>bad</html>")})
+    assert load_driver_headshot_bytes("https://media.formula1.com/html", extra_handlers=(html_resp,)) is None
+    garbage_resp = _FakeHTTPSHandler({"https://media.formula1.com/garbage": (200, {}, b"not-an-image")})
+    assert load_driver_headshot_bytes("https://media.formula1.com/garbage", extra_handlers=(garbage_resp,)) is None
+
+    # 12. Corrupt truncated PNG rejected cleanly
+    corrupt_png = _FakeHTTPSHandler({"https://media.formula1.com/corrupt.png": (200, {"Content-Type": "image/png"}, png_bytes[:12])})
+    assert load_driver_headshot_bytes("https://media.formula1.com/corrupt.png", extra_handlers=(corrupt_png,)) is None
+
+    # 13 & 14. Oversized declared Content-Length and spoofed small Content-Length with oversized streamed payload rejected
+    declared_too_big = _FakeHTTPSHandler(
+        {"https://media.formula1.com/big_header.png": (200, {"Content-Type": "image/png", "Content-Length": "999999"}, png_bytes)}
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/big_header.png", max_bytes=128, extra_handlers=(declared_too_big,)) is None
+
+    spoofed_cl_and_stream = _FakeHTTPSHandler(
+        {"https://media.formula1.com/spoof.png": (200, {"Content-Type": "image/png", "Content-Length": "10"}, b"X" * 5000)}
+    )
+    assert load_driver_headshot_bytes("https://media.formula1.com/spoof.png", max_bytes=200, extra_handlers=(spoofed_cl_and_stream,)) is None
+
+    # 15. Excessive image dimensions (> 2048px wide) rejected before pixel buffer allocation
+    huge_dim_png = _valid_png_bytes(width=2050, height=4)
+    huge_handler = _FakeHTTPSHandler({"https://media.formula1.com/huge.png": (200, {"Content-Type": "image/png"}, huge_dim_png)})
+    assert load_driver_headshot_bytes("https://media.formula1.com/huge.png", extra_handlers=(huge_handler,)) is None
+
+
+def test_def006_cache_reuse_and_clear_triggers_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.components.ui_helpers as ui_helpers
+    import streamlit as st_mod
+
+    png_bytes = _valid_png_bytes()
+    calls: list[str] = []
+
+    def fake_loader(url: Any, timeout: float = 2.5):
+        calls.append(str(url))
+        return None if len(calls) == 1 else png_bytes
+
+    st_mod.cache_data.clear()
+    monkeypatch.setattr(ui_helpers, "load_driver_headshot_bytes", fake_loader)
+
+    # First miss is cached so immediate rerun does not repeat failing network request
+    assert get_cached_driver_headshot_bytes("https://media.formula1.com/cached.png") is None
+    assert get_cached_driver_headshot_bytes("https://media.formula1.com/cached.png") is None
+    assert len(calls) == 1
+
+    # Clearing cache retries and caches successful bytes cleanly
+    st_mod.cache_data.clear()
+    assert get_cached_driver_headshot_bytes("https://media.formula1.com/cached.png") == png_bytes
+    assert get_cached_driver_headshot_bytes("https://media.formula1.com/cached.png") == png_bytes
+    assert len(calls) == 2
+
+
+def test_def006_driver_profile_renders_valid_and_offline_fallback(
+    mock_analytics: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import app.components.ui_helpers as ui_helpers
+    import streamlit as st_mod
+
+    sample = _sample_data_map()
+    sample["get_driver_selector"] = pd.DataFrame(
+        [{"driver_number": 30, "full_name": "Liam LAWSON", "name_acronym": "LAW", "headshot_url": "https://media.formula1.com/lawson.png"}]
+    )
+    monkeypatch.setattr(analytics_data_access, "run_analytics", lambda contract, *args, **kwargs: sample[contract.__name__].copy())
+
+    # Offline / unreachable image host falls back cleanly without breaking page
+    st_mod.cache_data.clear()
+    monkeypatch.setattr(ui_helpers, "get_cached_driver_headshot_bytes", lambda url: None)
+    offline_app = _run_page("driver_profile.py")
+    assert not offline_app.exception
+    assert not offline_app.error
+    assert any("headshot unavailable" in c.value.lower() for c in offline_app.caption)
+
+    # Reachable headshot omits fallback caption
+    st_mod.cache_data.clear()
+    monkeypatch.setattr(ui_helpers, "get_cached_driver_headshot_bytes", lambda url: _valid_png_bytes())
+    online_app = _run_page("driver_profile.py")
+    assert not online_app.exception
+    assert not online_app.error
+    assert not any("headshot unavailable" in c.value.lower() for c in online_app.caption)
+
+    svg = build_driver_avatar_svg("Franco COLAPINTO", None, 43)
+    assert "<svg" in svg and "#43" in svg and "FC" in svg
+    escaped_svg = build_driver_avatar_svg("Test", "<X>", 99)
+    assert "&lt;X&gt;" in escaped_svg and "<X>" not in escaped_svg
+
+
+def test_def008_pit_wall_table_formatters_replace_raw_columns_and_preserve_values() -> None:
+    sample = _sample_data_map()
+    numbered = _numbered_query_map()
+
+    fast = sample["get_fastest_stationary_stops"].copy()
+    fast.insert(0, "Rank", [1])
+    fast_disp = format_fastest_stops_table(fast)
+    assert list(fast_disp.columns) == ["Rank", "Grand Prix", "Driver", "Team", "Lap", "Stationary Stop (s)", "Pit Lane (s)"]
+    assert fast_disp.iloc[0]["Stationary Stop (s)"] == 2.41
+
+    stint = sample["get_longest_valid_stints"].copy()
+    stint.insert(0, "Rank", [1])
+    stint_disp = format_longest_stints_table(stint)
+    assert list(stint_disp.columns) == [
+        "Rank", "Grand Prix", "Driver", "Team", "Compound", "Stint #", "Start Lap", "End Lap", "Valid Laps", "Start Tyre Age (Laps)"
+    ]
+    assert stint_disp.iloc[0]["Valid Laps"] == 44
+
+    by_race_disp = format_pit_stops_by_race_table(sample["get_pit_stops_per_race"])
+    assert list(by_race_disp.columns) == ["Round", "Grand Prix", "Country", "Pit-Lane Records", "Stationary Stops"]
+    assert by_race_disp.iloc[0]["Pit-Lane Records"] == 82
+
+    q21_disp = format_strategy_comparison_table(numbered[21])
+    assert list(q21_disp.columns) == ["Strategy Group", "Entries", "Classified Finishes", "DNFs", "Avg Classified Pos"]
+    assert q21_disp.iloc[0]["Entries"] == 232
+
+    q25_disp = format_weather_condition_pit_table(numbered[25])
+    assert list(q25_disp.columns) == ["Condition", "Races (n)", "Pit-Lane Records", "Avg Records / Race", "Stationary Stops", "Avg Stationary / Race"]
+    assert q25_disp.iloc[0]["Races (n)"] == 6
+
+    q26_disp = format_temp_band_pit_table(numbered[26])
+    assert "band_order" not in q26_disp.columns
+    assert list(q26_disp.columns) == ["Track Temp Band", "Races (n)", "Pit-Lane Records", "Avg Records / Race", "Stationary Stops", "Avg Stationary / Race"]
+
+    # Empty input returns expected clean display headers
+    assert list(format_temp_band_pit_table(pd.DataFrame()).columns) == list(q26_disp.columns)
+
+
+def test_def009_tyre_chart_short_stint_threshold_all_compounds_and_edge_cases() -> None:
+    assert build_tyre_strategy_chart(pd.DataFrame()) == (None, 0)
+
+    df = pd.DataFrame(
+        [
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 1, "compound": "SOFT", "lap_start": 1, "lap_end": 1, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 2, "compound": "MEDIUM", "lap_start": 2, "lap_end": 3, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 3, "compound": "HARD", "lap_start": 4, "lap_end": 6, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 4, "compound": " soft ", "lap_start": 7, "lap_end": 25, "tyre_age_at_start": 2, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 5, "compound": "INTERMEDIATE", "lap_start": 26, "lap_end": 40, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 6, "compound": "WET", "lap_start": 41, "lap_end": 50, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 7, "compound": None, "lap_start": 51, "lap_end": 57, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 8, "compound": "HARD", "lap_start": 5, "lap_end": 2, "tyre_age_at_start": 0, "is_valid_lap_range": False},
+            {"driver_number": 1, "driver_name": "Max VERSTAPPEN", "team_name": "Red Bull Racing", "stint_number": 9, "compound": "HARD", "lap_start": None, "lap_end": 10, "tyre_age_at_start": 0, "is_valid_lap_range": True},
+        ]
+    )
+    fig, excluded = build_tyre_strategy_chart(df)
+    assert excluded == 2
+    assert fig is not None
+    by_compound = {trace.name: trace for trace in fig.data}
+    assert set(by_compound.keys()) == {"SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET", "UNKNOWN"}
+    # 1-lap SOFT bar gets empty text, 19-lap SOFT bar gets "19L"
+    assert list(by_compound["SOFT"].text) == ["", "19L"]
+    # 2-lap MEDIUM bar gets empty text
+    assert list(by_compound["MEDIUM"].text) == [""]
+    # 3-lap HARD bar retains "3L"
+    assert list(by_compound["HARD"].text) == ["3L"]
+    # Short stints still carry full lap span in hovertemplate
+    assert "Laps %{customdata[1]}–%{customdata[2]} (%{x} laps)" in by_compound["SOFT"].hovertemplate
+
+
+def test_def010_main_entrypoint_resolves_app_package_without_repo_root_on_syspath(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import streamlit as st_mod
+
+    root_str = str(PROJECT_ROOT)
+    app_str = str(PROJECT_ROOT / "app")
+    filtered_path = [p for p in sys.path if Path(p).resolve() != PROJECT_ROOT.resolve()] if root_str else list(sys.path)
+    monkeypatch.setattr(sys, "path", [app_str, *filtered_path])
+    monkeypatch.setattr(st_mod, "set_page_config", lambda **kwargs: None)
+
+    ns = runpy.run_path(str(PROJECT_ROOT / "app" / "main.py"), run_name="not_main")
+    assert callable(ns["main"])
+    assert root_str in sys.path
+
+
+def test_redesign_plotly_theme_and_html_escaping() -> None:
+    """Verify shared dark telemetry chart styling and safe dynamic HTML escaping."""
+    fig = go.Figure(go.Bar(x=["A"], y=[1]))
+    styled = style_apexline_chart(fig, title="Test Telemetry Chart", height=360)
+    assert styled.layout.paper_bgcolor == "rgba(19, 26, 37, 0.72)"
+    assert styled.layout.plot_bgcolor == "rgba(8, 10, 15, 0.65)"
+    assert styled.layout.height == 360
+    assert styled.layout.title.text == "Test Telemetry Chart"
+
+    svg = build_driver_avatar_svg("Driver", "<script>", 7)
+    tag = bytes_or_svg_to_img_tag(image_bytes=b"abc", svg_markup=svg, alt_text='Bad"<alt>')
+    assert 'alt="Bad&quot;&lt;alt&gt;"' in tag
+    assert 'Bad"<alt>' not in tag
+    assert "data:image/png;base64," in tag
+
+    from app.components.theme import _render_html
+    import streamlit as st_mod
+
+    captured: list[str] = []
+    orig_md = st_mod.markdown
+    st_mod.markdown = lambda text, **kwargs: captured.append(str(text))
+    try:
+        _render_html("<div>\n    <div>nested indented</div>\n</div>")
+    finally:
+        st_mod.markdown = orig_md
+    assert captured and "\n" not in captured[0] and "    " not in captured[0]

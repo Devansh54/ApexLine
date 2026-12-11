@@ -103,6 +103,27 @@ def test_e2e_journey4_pit_wall_filters_and_performance() -> None:
     assert not pit.exception
     assert not pit.error
 
+    # DEF-008: verify no raw snake_case columns leak into Pit Wall rendered dataframes
+    rendered_cols = {col for df_el in pit.dataframe for col in df_el.value.columns}
+    raw_leaks = rendered_cols & {
+        "meeting_name",
+        "stop_duration_seconds",
+        "lane_duration_seconds",
+        "race_sample_size",
+        "avg_pit_records_per_race",
+        "strategy_group",
+        "band_order",
+    }
+    assert not raw_leaks, f"Raw SQL columns exposed in Pit Wall tables: {raw_leaks}"
+
+    # Combined impossible filter (McLaren + Unknown/No results via Driver + Race combo) handles empty states cleanly
+    monaco_opt = next(opt for opt in pit.selectbox[0].options if "Monaco" in opt)
+    hul_opt = next(opt for opt in pit.selectbox[2].options if "#27" in opt)
+    pit.selectbox[0].select(monaco_opt).run(timeout=30)
+    pit.selectbox[2].select(hul_opt).run(timeout=30)
+    assert not pit.exception
+    assert not pit.error
+
     # Cached warm rerun should be well under 3s target
     t1 = time.perf_counter()
     pit_warm = _run_app_file("app/pages/pit_wall.py")
