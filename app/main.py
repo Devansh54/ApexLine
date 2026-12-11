@@ -7,61 +7,66 @@ import sys
 
 import streamlit as st
 
-_PROJECT_ROOT = str(Path(__file__).resolve().parents[1])
-if _PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, _PROJECT_ROOT)
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+_LOGO_PATH = _PROJECT_ROOT / "assets" / "apexline_mark.svg"
 
+from app.components.theme import inject_apexline_theme, render_sidebar_brand  # noqa: E402
 from app.data_access.database import get_database_status  # noqa: E402
 
 
 st.set_page_config(
     page_title="ApexLine | 2025 F1 Pit Wall Analytics",
-    page_icon="🏎️",
+    page_icon="◆",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 
 def main() -> None:
-    """Configure navigation, database health badge, and cache controls."""
-    st.sidebar.title("🏎️ ApexLine")
-    st.sidebar.caption("Formula 1 Analytics | 2025 Season")
+    """Configure global theme, navigation, database health badge, and cache controls."""
+    inject_apexline_theme()
+    if _LOGO_PATH.exists():
+        st.logo(str(_LOGO_PATH))
+    render_sidebar_brand()
 
     pages = {
-        "Overview": [
+        "Control Room": [
             st.Page(
                 "pages/season_dashboard.py",
                 title="Season Dashboard",
-                icon="🏆",
+                icon=":material/space_dashboard:",
                 default=True,
             ),
         ],
-        "Race Analysis": [
+        "Telemetry Views": [
             st.Page(
                 "pages/race_explorer.py",
                 title="Race Explorer",
-                icon="🏁",
+                icon=":material/flag:",
             ),
             st.Page(
                 "pages/driver_profile.py",
                 title="Driver Profile",
-                icon="👤",
+                icon=":material/person:",
             ),
             st.Page(
                 "pages/team_comparison.py",
                 title="Team Comparison",
-                icon="🏎️",
+                icon=":material/groups:",
             ),
             st.Page(
                 "pages/pit_wall.py",
                 title="Pit Wall Leaderboards",
-                icon="⏱️",
+                icon=":material/timer:",
             ),
         ],
     }
 
     navigation = st.navigation(pages)
 
+    st.sidebar.divider()
     try:
         status = get_database_status()
         st.sidebar.success(f"Database connected: `{status['database']}`")

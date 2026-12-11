@@ -6,6 +6,13 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from app.components.charts import style_apexline_chart
+from app.components.theme import (
+    inject_apexline_theme,
+    render_constructor_banner_grid,
+    render_constructor_spectrum,
+    render_section_header,
+)
 from app.components.ui_helpers import (
     build_team_color_map,
     format_decimal,
@@ -17,9 +24,10 @@ from src.analytics import contracts
 
 
 def main() -> None:
-    st.title("🏎️ Team Comparison")
+    inject_apexline_theme()
+    st.title("Team Comparison")
     st.caption(
-        "Compare constructors on podiums, top-10 finishes, GP points, reliability, and stationary pit-crew speed."
+        "Compare 2025 constructors across GP points, podiums, top-10 finishes, reliability, and pit-crew efficiency."
     )
 
     try:
@@ -48,7 +56,10 @@ def main() -> None:
     filtered = teams.loc[teams["team_name"].isin(selected_teams)].copy()
     team_colors = build_team_color_map(filtered)
 
-    st.subheader("2025 Constructor Summary")
+    render_section_header("2025 Constructor Banners", "Session-attributed GP totals and stationary pit-crew averages")
+    render_constructor_spectrum(filtered)
+    render_constructor_banner_grid(filtered)
+
     display_teams = pd.DataFrame(
         {
             "Team": filtered["team_name"],
@@ -70,13 +81,13 @@ def main() -> None:
             else "N/A",
         }
     )
-    st.dataframe(display_teams, width="stretch", hide_index=True)
+    with st.expander("Full Constructor Comparison Matrix (Table View)", expanded=True):
+        st.dataframe(display_teams, width="stretch", hide_index=True)
 
-    st.divider()
     c1, c2 = st.columns(2)
 
     with c1:
-        st.subheader("Podiums & Top-10 Finishes")
+        render_section_header("Podiums & Top-10 Finishes", "Grand Prix top-3 vs. top-10 classification consistency")
         if "top_10_finishes" in filtered.columns:
             melted_finishes = filtered.melt(
                 id_vars=["team_name"],
@@ -93,31 +104,34 @@ def main() -> None:
                 y="count",
                 color="metric",
                 barmode="group",
-                title="Podiums vs. Top-10 Finishes (GP Races)",
+                color_discrete_map={
+                    "Podiums (P1–P3)": "#E10600",
+                    "Top-10 Finishes": "#38BDF8",
+                },
                 labels={"team_name": "Team", "count": "Finishes", "metric": "Metric"},
             )
+            style_apexline_chart(finishes_chart, title="Podiums vs. Top-10 Finishes (GP Races)")
             finishes_chart.update_xaxes(tickangle=-30)
             st.plotly_chart(finishes_chart, width="stretch")
 
     with c2:
-        st.subheader("Grand Prix Points (Excludes Sprints)")
+        render_section_header("Grand Prix Points (Excludes Sprints)", "Constructor colour mapping from verified team palette")
         points_chart = px.bar(
             filtered.sort_values("total_gp_points", ascending=False),
             x="team_name",
             y="total_gp_points",
             color="team_name",
             color_discrete_map=team_colors,
-            title="Total Grand Prix Race Points by Team",
             labels={"team_name": "Team", "total_gp_points": "Grand Prix Points"},
         )
+        style_apexline_chart(points_chart, title="Total Grand Prix Race Points by Team")
         points_chart.update_xaxes(tickangle=-30)
         st.plotly_chart(points_chart, width="stretch")
 
-    st.divider()
     c3, c4 = st.columns(2)
 
     with c3:
-        st.subheader("Pit Crew Efficiency (Stationary Time)")
+        render_section_header("Pit Crew Efficiency (Stationary Time)", "Teams missing stationary data are never coerced to zero")
         pit_valid = filtered.dropna(subset=["avg_stop_duration_seconds"]).sort_values(
             "avg_stop_duration_seconds", ascending=True
         )
@@ -132,14 +146,14 @@ def main() -> None:
                 color="team_name",
                 color_discrete_map=team_colors,
                 hover_data=hover_cols,
-                title="Average Stationary Stop Duration (seconds)",
                 labels={"team_name": "Team", "avg_stop_duration_seconds": "Avg Stationary Stop (s)"},
             )
+            style_apexline_chart(pit_chart, title="Average Stationary Stop Duration (seconds)")
             pit_chart.update_xaxes(tickangle=-30)
             st.plotly_chart(pit_chart, width="stretch")
 
     with c4:
-        st.subheader("Reliability (DNF, DNS, DSQ)")
+        render_section_header("Reliability (DNF, DNS, DSQ)", "Season Grand Prix non-classification and disqualification counts")
         incidents = filtered.melt(
             id_vars=["team_name"],
             value_vars=["dnf_count", "dns_count", "dsq_count"],
@@ -155,9 +169,14 @@ def main() -> None:
             y="count",
             color="incident_type",
             barmode="group",
-            title="DNF, DNS, and DSQ Incidents by Team",
+            color_discrete_map={
+                "DNF": "#E10600",
+                "DNS": "#F59E0B",
+                "DSQ": "#94A3B8",
+            },
             labels={"team_name": "Team", "count": "Incidents", "incident_type": "Category"},
         )
+        style_apexline_chart(incident_chart, title="DNF, DNS, and DSQ Incidents by Team")
         incident_chart.update_xaxes(tickangle=-30)
         st.plotly_chart(incident_chart, width="stretch")
 

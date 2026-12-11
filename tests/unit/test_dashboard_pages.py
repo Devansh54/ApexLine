@@ -24,7 +24,9 @@ from app.components.charts import (
     build_driver_position_chart,
     build_tyre_strategy_chart,
     prepare_valid_stints_for_chart,
+    style_apexline_chart,
 )
+from app.components.theme import bytes_or_svg_to_img_tag
 from app.components.ui_helpers import (
     COMPOUND_COLORS,
     build_driver_avatar_svg,
@@ -775,3 +777,31 @@ def test_def010_main_entrypoint_resolves_app_package_without_repo_root_on_syspat
     ns = runpy.run_path(str(PROJECT_ROOT / "app" / "main.py"), run_name="not_main")
     assert callable(ns["main"])
     assert root_str in sys.path
+
+
+def test_redesign_plotly_theme_and_html_escaping() -> None:
+    """Verify shared dark telemetry chart styling and safe dynamic HTML escaping."""
+    fig = go.Figure(go.Bar(x=["A"], y=[1]))
+    styled = style_apexline_chart(fig, title="Test Telemetry Chart", height=360)
+    assert styled.layout.paper_bgcolor == "rgba(19, 26, 37, 0.72)"
+    assert styled.layout.plot_bgcolor == "rgba(8, 10, 15, 0.65)"
+    assert styled.layout.height == 360
+    assert styled.layout.title.text == "Test Telemetry Chart"
+
+    svg = build_driver_avatar_svg("Driver", "<script>", 7)
+    tag = bytes_or_svg_to_img_tag(image_bytes=b"abc", svg_markup=svg, alt_text='Bad"<alt>')
+    assert 'alt="Bad&quot;&lt;alt&gt;"' in tag
+    assert 'Bad"<alt>' not in tag
+    assert "data:image/png;base64," in tag
+
+    from app.components.theme import _render_html
+    import streamlit as st_mod
+
+    captured: list[str] = []
+    orig_md = st_mod.markdown
+    st_mod.markdown = lambda text, **kwargs: captured.append(str(text))
+    try:
+        _render_html("<div>\n    <div>nested indented</div>\n</div>")
+    finally:
+        st_mod.markdown = orig_md
+    assert captured and "\n" not in captured[0] and "    " not in captured[0]

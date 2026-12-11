@@ -5,6 +5,13 @@ from __future__ import annotations
 import plotly.express as px
 import streamlit as st
 
+from app.components.charts import style_apexline_chart
+from app.components.theme import (
+    inject_apexline_theme,
+    render_page_banner,
+    render_pit_wall_top3_strip,
+    render_section_header,
+)
 from app.components.ui_helpers import (
     COMPOUND_COLORS,
     build_team_color_map,
@@ -23,9 +30,15 @@ from src.analytics import contracts
 
 
 def main() -> None:
-    st.title("⏱️ Pit Wall Leaderboards")
+    inject_apexline_theme()
+    st.title("Pit Wall Leaderboards")
     st.caption(
         "Filter fastest stationary stops, longest valid tyre stints, pit activity by race, and observational strategy/weather trends."
+    )
+    render_page_banner(
+        "TELEMETRY & TIMING CENTRE",
+        "THE PIT WALL",
+        "Precision. Strategy. Performance.",
     )
 
     try:
@@ -89,7 +102,6 @@ def main() -> None:
         render_friendly_db_error("Pit Wall Leaderboards")
         return
 
-    st.divider()
     m1, m2, m3 = st.columns(3)
     total_records = int(pit_stops_per_race["total_pit_records"].sum()) if not pit_stops_per_race.empty else 0
     total_stationary = (
@@ -109,12 +121,13 @@ def main() -> None:
     )
 
     with fastest_tab:
-        st.subheader("Fastest Stationary Pit Stops")
+        render_section_header("Fastest Stationary Pit Stops", "Ranked strictly on measured stationary box time > 0 s")
         if fastest_stops.empty:
             st.info("No stationary pit-stop records match the selected filters.")
         else:
             disp_fast = fastest_stops.copy()
             disp_fast.insert(0, "Rank", range(1, len(disp_fast) + 1))
+            render_pit_wall_top3_strip(disp_fast, mode="stops")
             st.dataframe(format_fastest_stops_table(disp_fast), width="stretch", hide_index=True)
             chart = px.bar(
                 disp_fast.sort_values("stop_duration_seconds", ascending=True),
@@ -124,23 +137,24 @@ def main() -> None:
                 color="team_name",
                 color_discrete_map=build_team_color_map(disp_fast),
                 hover_data=["meeting_name", "lap_number", "lane_duration_seconds"],
-                title="Fastest Stationary Box Times (seconds)",
                 labels={
                     "driver_name": "Driver",
                     "stop_duration_seconds": "Stationary Stop (seconds)",
                     "team_name": "Team",
                 },
             )
+            style_apexline_chart(chart, title="Fastest Stationary Box Times (seconds)")
             chart.update_yaxes(autorange="reversed")
             st.plotly_chart(chart, width="stretch")
 
     with stint_tab:
-        st.subheader("Longest Valid Tyre Stints")
+        render_section_header("Longest Valid Tyre Stints", "Calculated strictly over valid lap-range records")
         if longest_stints.empty:
             st.info("No valid tyre stints match the selected filters.")
         else:
             disp_stint = longest_stints.copy()
             disp_stint.insert(0, "Rank", range(1, len(disp_stint) + 1))
+            render_pit_wall_top3_strip(disp_stint, mode="stints")
             st.dataframe(format_longest_stints_table(disp_stint), width="stretch", hide_index=True)
             chart = px.bar(
                 disp_stint.sort_values("stint_laps", ascending=False),
@@ -150,14 +164,14 @@ def main() -> None:
                 color="compound",
                 color_discrete_map=COMPOUND_COLORS,
                 hover_data=["meeting_name", "team_name", "lap_start", "lap_end"],
-                title="Longest Valid Tyre Stints (laps)",
                 labels={"driver_name": "Driver", "stint_laps": "Stint Length (laps)", "compound": "Compound"},
             )
+            style_apexline_chart(chart, title="Longest Valid Tyre Stints (laps)")
             chart.update_yaxes(autorange="reversed")
             st.plotly_chart(chart, width="stretch")
 
     with race_tab:
-        st.subheader("Pit Stop Activity by Grand Prix")
+        render_section_header("Pit Stop Activity by Grand Prix", "Pit-lane transits vs. measured stationary stops")
         if pit_stops_per_race.empty:
             st.info("No race pit-stop totals match the selected filters.")
         else:
@@ -180,16 +194,20 @@ def main() -> None:
                 y="count",
                 color="stop_metric",
                 barmode="group",
-                title="Pit-Lane Records vs. Stationary Stops by Grand Prix",
+                color_discrete_map={
+                    "Total Pit-Lane Records": "#38BDF8",
+                    "Measured Stationary Stops": "#E10600",
+                },
                 labels={"meeting_name": "Grand Prix", "count": "Count", "stop_metric": "Metric"},
             )
+            style_apexline_chart(race_chart, title="Pit-Lane Records vs. Stationary Stops by Grand Prix")
             race_chart.update_xaxes(tickangle=-35)
             st.plotly_chart(race_chart, width="stretch")
 
     with context_tab:
-        st.subheader("Observational Strategy & Weather Comparisons (Season-Wide)")
-        st.caption(
-            "These season-wide comparisons are observational only and include sample sizes; they do not imply causation."
+        render_section_header(
+            "Observational Strategy & Weather Comparisons (Season-Wide)",
+            "All tables include exact sample counts and do not imply causal performance effects",
         )
         try:
             q21 = run_numbered_query(21)

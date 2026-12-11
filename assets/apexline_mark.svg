@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 34" width="180" height="34" role="img" aria-label="ApexLine">
+  <path d="M4 28L15 6H23L13 28H4Z" fill="#E10600"/>
+  <path d="M18 28L26 11H33L25 28H18Z" fill="#F5F7FA"/>
+  <path d="M28 28L33 18H40L35 28H28Z" fill="#E10600" fill-opacity="0.72"/>
+  <text x="50" y="24" fill="#F5F7FA" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="19" font-weight="800" letter-spacing="2.5">APEXLINE</text>
+</svg>

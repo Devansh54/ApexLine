@@ -6,13 +6,20 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from app.components.charts import build_driver_position_chart
+from app.components.charts import build_driver_position_chart, style_apexline_chart
+from app.components.theme import (
+    bytes_or_svg_to_img_tag,
+    inject_apexline_theme,
+    render_driver_hero_banner,
+    render_section_header,
+)
 from app.components.ui_helpers import (
     build_driver_avatar_svg,
     build_team_color_map,
     classify_result_status,
     format_decimal,
     get_cached_driver_headshot_bytes,
+    normalize_hex_color,
     render_friendly_db_error,
     render_methodology_footer,
 )
@@ -21,8 +28,9 @@ from src.analytics import contracts
 
 
 def main() -> None:
-    st.title("👤 Driver Profile")
-    st.caption("Explore 2025 driver KPIs, mid-season team changes, and race-by-race results.")
+    inject_apexline_theme()
+    st.title("Driver Profile")
+    st.caption("2025 driver season telemetry, constructor affiliation, transfers, and race-by-race classification.")
 
     try:
         drivers = run_analytics(contracts.get_driver_selector)
@@ -43,27 +51,6 @@ def main() -> None:
     driver_number = driver_options[selected_driver]
     driver_info = drivers.loc[drivers["driver_number"] == driver_number].iloc[0]
 
-    c1, c2 = st.columns([1, 4])
-    with c1:
-        raw_url = driver_info.get("headshot_url")
-        cleaned_url = str(raw_url).strip() if raw_url is not None and pd.notna(raw_url) else ""
-        headshot_bytes = get_cached_driver_headshot_bytes(cleaned_url) if cleaned_url else None
-        if headshot_bytes is not None:
-            st.image(headshot_bytes, width=130)
-        else:
-            st.image(
-                build_driver_avatar_svg(
-                    str(driver_info["full_name"]),
-                    driver_info.get("name_acronym"),
-                    driver_number,
-                ),
-                width=130,
-            )
-            st.caption("Official headshot unavailable; showing driver badge.")
-    with c2:
-        st.subheader(str(driver_info["full_name"]))
-        st.write(f"**Car Number:** #{driver_number} | **Code:** {driver_info['name_acronym']}")
-
     try:
         kpis = run_analytics(contracts.get_driver_kpis, driver_number=driver_number)
         history = run_analytics(contracts.get_driver_race_history, driver_number=driver_number)
@@ -71,14 +58,46 @@ def main() -> None:
         render_friendly_db_error("driver statistics")
         return
 
+    raw_url = driver_info.get("headshot_url")
+    cleaned_url = str(raw_url).strip() if raw_url is not None and pd.notna(raw_url) else ""
+    headshot_bytes = get_cached_driver_headshot_bytes(cleaned_url) if cleaned_url else None
+    svg_badge = build_driver_avatar_svg(
+        str(driver_info["full_name"]),
+        driver_info.get("name_acronym"),
+        driver_number,
+    )
+    media_html = bytes_or_svg_to_img_tag(
+        image_bytes=headshot_bytes,
+        svg_markup=svg_badge,
+        alt_text=f"{driver_info['full_name']} portrait",
+    )
+
+    teams_in_order: list[str] = []
+    accent_color = "#E10600"
+    if not history.empty and "team_name" in history.columns:
+        ordered_hist = history.sort_values("round_number") if "round_number" in history.columns else history
+        teams_in_order = ordered_hist["team_name"].dropna().drop_duplicates().tolist()
+        if "team_colour" in ordered_hist.columns and not ordered_hist["team_colour"].dropna().empty:
+            accent_color = normalize_hex_color(ordered_hist["team_colour"].dropna().iloc[-1])
+
+    render_driver_hero_banner(
+        full_name=str(driver_info["full_name"]),
+        acronym=str(driver_info["name_acronym"]),
+        driver_number=driver_number,
+        teams=teams_in_order,
+        accent_color=accent_color,
+        media_html=media_html,
+    )
+    if headshot_bytes is None:
+        st.caption("Official headshot unavailable; showing driver badge.")
+
     if kpis.empty:
         st.warning("No KPI data available for this driver.")
         render_methodology_footer()
         return
 
     data = kpis.iloc[0]
-    st.divider()
-    st.subheader("2025 Season Performance")
+    render_section_header("2025 Season Performance", "All figures reflect completed Grand Prix classifications")
 
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Grand Prix Wins", int(data["wins"]))
@@ -102,8 +121,7 @@ def main() -> None:
         teams_list = ", ".join(history["team_name"].drop_duplicates().tolist())
         st.info(f"Mid-season team transfer recorded in 2025: **{teams_list}**")
 
-    st.divider()
-    st.subheader("Race-by-Race Performance")
+    render_section_header("Race-by-Race Performance", "Chronological Grand Prix results, position trajectory, and points")
 
     if history.empty:
         st.info("No race history available for this driver.")
@@ -134,9 +152,9 @@ def main() -> None:
             y="points",
             color="team_name",
             color_discrete_map=build_team_color_map(ordered),
-            title="Grand Prix Points Scored by Round",
             labels={"meeting_name": "Grand Prix", "points": "GP Points", "team_name": "Team (at Race)"},
         )
+        style_apexline_chart(points_fig, title="Grand Prix Points Scored by Round")
         points_fig.update_xaxes(tickangle=-35, categoryorder="array", categoryarray=ordered["meeting_name"].tolist())
         st.plotly_chart(points_fig, width="stretch")
 
