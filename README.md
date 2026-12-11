@@ -1,6 +1,8 @@
 # ApexLine — Formula 1 2025 Pit Wall Analytics Platform
 
-An end-to-end Formula 1 data analytics platform covering the complete **2025 Formula 1 season**. ApexLine ingests historical race data from the OpenF1 REST API, normalizes and validates it with Python and Pandas, stores it in a relational PostgreSQL 16 database, exposes 26 verified SQL analytical queries and 5 views, and visualizes race insights through an interactive five-page Streamlit and Plotly application.
+An end-to-end Formula 1 data analytics platform covering the complete **2025 Formula 1 season**. ApexLine ingests historical race data from the OpenF1 REST API, normalizes and validates it with Python and Pandas, stores it in PostgreSQL (PostgreSQL 16 via Docker locally; Neon PostgreSQL in production), exposes 26 verified SQL analytical queries and 5 views, and visualizes race insights through an interactive five-page **2025 F1 Pit Wall Control Room** Streamlit and Plotly application.
+
+**Live Hosted Application:** [https://apexline-zjlr.onrender.com](https://apexline-zjlr.onrender.com) (`/_stcore/health` -> `HTTP 200` `ok`)
 
 ---
 
@@ -13,7 +15,7 @@ OpenF1 API (2025 Historical)
 Pandas ETL & Validation
    │  src/transformation/ + src/validation/ (UTC timestamps, NULL-safe types, session-team bridge)
    ▼
-PostgreSQL 16 (Docker: apexline-postgres)
+PostgreSQL (Docker local PG 16: apexline-postgres / Neon prod)
    │  sql/schema.sql + src/database/pipeline.py (10 normalized tables, PK/FK/unique constraints)
    ▼
 SQL Analytics Layer
@@ -37,22 +39,24 @@ Streamlit + Plotly Application
 
 ## Screenshots
 
-Captured from the running application with the 2025 dataset loaded.
+Captured from the redesigned **ApexLine — 2025 F1 Pit Wall Control Room** interface (`d013027`) with the complete 2025 dataset loaded (additional live Render verification captures are archived in `assets/screenshots/final-release-qa/`):
 
-| Season Dashboard | Race Explorer (Australian GP tyre strategy) |
+| Season Dashboard | Race Explorer (Classification & Strategy) |
 | :---: | :---: |
-| ![Season Dashboard](assets/screenshots/populated/01_season_dashboard.png) | ![Tyre strategy](assets/screenshots/populated/02_race_australia_tyre.png) |
-| **Driver Profile (#30 Lawson)** | **Pit Wall: Strategy & Weather Context** |
-| ![Driver Profile](assets/screenshots/populated/03_driver_30_lawson.png) | ![Pit Wall](assets/screenshots/populated/05_pit_wall_strategy.png) |
+| ![Season Dashboard](assets/screenshots/redesign-qa/01_desktop_season_dashboard.png) | ![Race Explorer](assets/screenshots/redesign-qa/02a_desktop_race_classification.png) |
+| **Driver Profile (#30 Liam Lawson)** | **Team Comparison** |
+| ![Driver Profile](assets/screenshots/redesign-qa/03a_desktop_driver_lawson.png) | ![Team Comparison](assets/screenshots/redesign-qa/04_desktop_team_comparison.png) |
+| **Pit Wall Leaderboards (Fastest Stationary Stops)** | **Responsive Layouts (Tablet & Mobile)** |
+| ![Pit Wall Leaderboards](assets/screenshots/redesign-qa/05a_desktop_pit_wall_fastest.png) | <img src="assets/screenshots/redesign-qa/06_tablet_season_dashboard.png" alt="Tablet Season Dashboard" width="52%" /> <img src="assets/screenshots/redesign-qa/08_mobile_season_dashboard.png" alt="Mobile Season Dashboard" width="32%" /> |
 
 ---
 
 ## Technology Stack
 
-- **Language & Data Processing:** Python 3.12, Pandas, `requests`, `python-dotenv`
-- **Database:** PostgreSQL 16 (Docker Compose), SQLAlchemy 2, `psycopg` 3
+- **Language & Data Processing:** Python 3.12, Pandas, `requests`, `python-dotenv`, `Pillow`
+- **Database:** PostgreSQL (PostgreSQL 16 via Docker Compose locally; Neon PostgreSQL in hosted production), SQLAlchemy 2, `psycopg` 3
 - **Analytics & Visualization:** PostgreSQL Views/SQL, Streamlit, Plotly
-- **Testing:** `pytest`, Streamlit `AppTest`
+- **Testing & Verification:** `pytest`, Streamlit `AppTest`, Playwright headless Chromium
 
 ---
 
@@ -102,7 +106,7 @@ python -m streamlit run app/main.py
 
 **Without Docker:** create a PostgreSQL 16 database named `apexline` (the integration tests require this name), set `DATABASE_URL` in `.env`, then run the same `pip install`, pipeline, verifier and Streamlit commands.
 
-Environment variables, health checks, hosted-deployment configuration (not deployed) and recovery steps are in the [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md).
+Live deployment ([https://apexline-zjlr.onrender.com](https://apexline-zjlr.onrender.com), Render + Neon PostgreSQL using read-only runtime role `apexline_app`), environment variables, health checks and recovery steps are documented in the [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md).
 
 ---
 

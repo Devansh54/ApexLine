@@ -1,6 +1,6 @@
 # ApexLine: Deployment, Operations and Verification Guide (P5)
 
-**Deployment status:** Local Docker Compose (PostgreSQL 16) and native PostgreSQL 16 setups are verified. **Public Render deployment (`https://apexline-zj1r.onrender.com`) backed by Neon PostgreSQL 18.7 (`production` branch):** service is provisioned on Render, but live serving of commit `d013027` remains **PENDING / UNVERIFIED FROM WORKSPACE** (`HTTP 404` / `x-render-routing: no-server` observed on `2026-12-11T10:31:59Z`; authenticated Render/Neon browser session unavailable).
+**Deployment status:** **VERIFIED LIVE.** Public Render web service (`https://apexline-zjlr.onrender.com`, commit `d013027`) returns `HTTP 200` `ok` on `/_stcore/health`, connects to hosted **Neon PostgreSQL 18.7** (`Apexline`, `production` branch, AWS US East), and renders all 5 pages cleanly. Local Docker Compose (PostgreSQL 16) and Linux native PostgreSQL 16 setups are also verified. *(Note: an earlier check probed the misspelled `apexline-zj1r.onrender.com` URL and hit Render `404 no-server`; the live URL uses letters `zjlr`.)*
 **Last updated:** 2026-12-11
 
 ## 1. Verification status (read this first)
@@ -92,13 +92,13 @@ Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` work 
 ## 6. Hosted deployment configuration (Render + Neon PostgreSQL 18.7)
 
 ### 6.1 Target production architecture (clearly distinguished from local Docker PG16)
-- **Web Host:** Render web service `ApexLine` (`https://apexline-zj1r.onrender.com`), Free instance (note: cold starts spin down after inactivity and take ~30–60 s on initial request).
+- **Web Host:** Render web service `ApexLine` (`https://apexline-zjlr.onrender.com`), Free instance (note: cold starts spin down after inactivity and take ~30–60 s on initial request).
 - **Managed Database:** Hosted **Neon PostgreSQL 18.7** (project `ApexLine`, branch `production`, database `Apexline`, AWS US East — distinct from local Docker QA **PostgreSQL 16**). Do **not** run destructive integration/ETL tests against Neon; use a pooled connection string with `?sslmode=require` for the web runtime under the read-only `apexline_app` role (`SELECT = True`, `INSERT/UPDATE/DELETE = False`).
 
 ### 6.2 Render web service settings
 | Setting | Value |
 |---|---|
-| Service name & URL | `ApexLine` (`https://apexline-zj1r.onrender.com`) |
+| Service name & URL | `ApexLine` (`https://apexline-zjlr.onrender.com`) |
 | Repository and branch | `Devansh54/ApexLine`, `devansh-final-verification` *(switch to `main` after PR #5 merges)* |
 | Root directory & main file | Repo root; `app/main.py` |
 | Python | 3.12 (`PYTHON_VERSION=3.12.10` if configured) |
@@ -110,11 +110,12 @@ Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` work 
 ### 6.3 Database: one-time load and read-only runtime role
 Load once from a trusted machine, with a write-capable `DATABASE_URL` pointing to the managed database, then switch the app to a read-only role.
 ```sql
-CREATE ROLE apexline_ro LOGIN PASSWORD '<strong-password>' NOSUPERUSER NOCREATEDB NOCREATEROLE;
-GRANT CONNECT ON DATABASE apexline TO apexline_ro;
-GRANT USAGE ON SCHEMA public TO apexline_ro;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO apexline_ro;   -- includes the 5 views
+CREATE ROLE apexline_app LOGIN PASSWORD '<strong-password>' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+GRANT CONNECT ON DATABASE "Apexline" TO apexline_app;
+GRANT USAGE ON SCHEMA public TO apexline_app;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO apexline_app;   -- includes the 5 views
 ```
+*(In local/generic PostgreSQL QA environments, the read-only role tested was `apexline_ro` on database `apexline`; hosted Neon production uses `apexline_app` on `Apexline`.)*
 Use `?sslmode=require` in the hosted `DATABASE_URL`.
 
 ### 6.4 What was checked natively (class A), and what was not
@@ -130,9 +131,9 @@ Use `?sslmode=require` in the hosted `DATABASE_URL`.
 
 | Check | Status (2026-12-11) |
 |---|---|
-| Neon PostgreSQL 18.7 initial dataset load (`Apexline`, `production`) | Previously loaded & reported by Devansh (`16/16` verifier PASS, read-only `apexline_app`) |
-| Live Neon `apexline_app` privilege & row re-verification in this pass | **NOT VERIFIED FROM WORKSPACE** (no Neon credentials stored in `.env`/local secrets; console unavailable) |
-| Render deployment of UI redesign commit `d013027` (`https://apexline-zj1r.onrender.com`) | **NOT VERIFIED / `404` (`x-render-routing: no-server`)** at `2026-12-11T10:31:59Z`; authenticated Render dashboard unreachable (`CHROME_CONNECTION_FAILED`). Requires manual check/deploy by Devansh on Render Dashboard |
+| Neon PostgreSQL 18.7 initial dataset load (`Apexline`, `production`) | Previously loaded & reported by Devansh (`16/16` verifier PASS, read-only `apexline_app`); live web pages read all 24 GP races cleanly |
+| Direct Neon `apexline_app` SQL grant check from workspace | **UNVERIFIED DIRECTLY FROM WORKSPACE** (no Neon DSN in `.env`/local secrets; live Render runtime reports `Database connected: Apexline` and all 5 pages render) |
+| Render deployment of UI redesign commit `d013027` (`https://apexline-zjlr.onrender.com`) | **VERIFIED LIVE (`HTTP 200` `ok`)** on `/_stcore/health` and all 5 pages in headless Chrome (`assets/screenshots/final-release-qa/`) *(earlier check had probed misspelled `zj1r` URL)* |
 
 ## 7. Rollback
 Redeploy the previous verified commit and restart the app. If data must be restored, reload from the last `pg_dump` or rerun `python -m src.database.pipeline` (repeatable).

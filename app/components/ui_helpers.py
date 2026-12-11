@@ -426,7 +426,7 @@ def render_methodology_footer() -> None:
     st.divider()
     st.caption(
         "**ApexLine Data & Methodology:** Historical 2025 Formula 1 Grand Prix season data sourced from the "
-        "unofficial OpenF1 API and served from PostgreSQL 16 (Sprint sessions excluded from GP race classifications). "
+        "unofficial OpenF1 API and served from PostgreSQL (Sprint sessions excluded from GP race classifications). "
         "Stationary box time (`stop_duration_seconds`) is reported separately from pit-lane transit "
         "(`lane_duration_seconds`). Strategy and weather comparisons are observational, not causal."
     )

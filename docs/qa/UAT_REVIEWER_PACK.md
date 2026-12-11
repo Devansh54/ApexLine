@@ -4,7 +4,7 @@
 
 **Prepared for:** Harsh (to coordinate), Devansh (final review)
 **Application:** ApexLine — 2025 F1 Pit Wall Control Room (5 Streamlit pages, `d013027` redesigned UI)
-**Target URLs:** Public Render service `https://apexline-zj1r.onrender.com` *(verify it is live and serving `d013027` / `"THE 2025 GRID. DECODED."` before sharing with reviewers)*, or local `http://localhost:8501`
+**Target URLs:** Public Render service `https://apexline-zjlr.onrender.com` *(verified live serving `d013027` / `"THE 2025 GRID. DECODED."`)*, or local `http://localhost:8501`
 **Time:** about 15 minutes per scenario
 
 ## 1. Who should review
@@ -17,7 +17,7 @@
 Use at least one reviewer who did not build the application. A reviewer may cover several scenarios.
 
 ## 2. Before the session (facilitator: Harsh / Devansh)
-1. Confirm whether reviewers are using the public Render deployment (`https://apexline-zj1r.onrender.com`, backed by hosted Neon PostgreSQL 18.7 read-only `apexline_app`) or a local session (`python -m streamlit run app/main.py`, `http://localhost:8501`). If using Render Free tier, allow ~30–60 s on initial cold start.
+1. Confirm whether reviewers are using the public Render deployment (`https://apexline-zjlr.onrender.com`, backed by hosted Neon PostgreSQL 18.7 read-only `apexline_app`) or a local session (`python -m streamlit run app/main.py`, `http://localhost:8501`). If using Render Free tier, allow ~30–60 s on initial cold start.
 2. Do not coach the reviewer. Answer only access problems.
 3. Give each reviewer this pack and the recording table (section 4).
 4. Keep automated QA captures (`assets/screenshots/redesign-qa/` and `assets/screenshots/populated/`) for engineering reference only; AI browser runs do not substitute for human sign-off.
@@ -101,8 +101,8 @@ Question: what was the first thing you did not understand?
 
 ## 6. Handover Messages
 **Internal handover (for Devansh & Harsh):**
-> ApexLine engineering, disposable PostgreSQL 16 verification (`78/78` pytest, `16/16` DB verifier, `0` CVEs on Python 3.12, `0` High Bandit findings), and local responsive/accessibility Playwright QA (`1440×900`, `768×1024`, `390×844`, `axe-core`) are complete on `devansh-final-verification` (`d013027`). Before collecting human UAT sign-offs, verify on the Render dashboard that `ApexLine` (`https://apexline-zj1r.onrender.com`) has deployed `d013027` (`Live`) against the read-only Neon `apexline_app` role (`404 no-server` was observed prior to dashboard confirmation), then coordinate UAT-01 through UAT-04 using the recording table in Section 4.
+> ApexLine engineering, disposable PostgreSQL 16 verification (`78/78` pytest, `16/16` DB verifier, `0` CVEs on Python 3.12, `0` High Bandit findings), local responsive/accessibility Playwright QA (`1440×900`, `768×1024`, `390×844`, `axe-core`), and live Render verification on `https://apexline-zjlr.onrender.com` (`HTTP 200 ok` on `/_stcore/health`, 5 pages rendering `d013027` against hosted Neon `Apexline`) are complete on `devansh-final-verification`. Please coordinate human UAT (`UAT-01` through `UAT-04`) using the recording table in Section 4.
 
 **Message to send to reviewers (copy and edit):**
-> Hi <name>, I need about 15 minutes of your time to test ApexLine, our 2025 Formula 1 Pit Wall Analytics app, as part of final release acceptance. I will share the link (`https://apexline-zj1r.onrender.com` or local session) and a short checklist with expected numbers. Please tell me honestly if anything is unclear, slow, or looks wrong, and return the short sign-off form in Section 4. Thank you!
+> Hi <name>, I need about 15 minutes of your time to test ApexLine, our 2025 Formula 1 Pit Wall Analytics app, as part of final release acceptance. I will share the link (`https://apexline-zjlr.onrender.com` or local session) and a short checklist with expected numbers. Please tell me honestly if anything is unclear, slow, or looks wrong, and return the short sign-off form in Section 4. Thank you!
 > When: <date and time>  Where: <link or room>
