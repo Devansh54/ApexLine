@@ -131,7 +131,8 @@ python -m pytest
 - [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md)
 - [Final Acceptance Report & Traceability Matrix](docs/qa/FINAL_ACCEPTANCE_REPORT.md)
 - [Docker Fresh-Clone Verification Procedure](docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md)
-- [AI-Assisted Simulated UAT Walkthrough](docs/qa/SIMULATED_UAT_REPORT.md)
+- [Post-Merge AI-Assisted Simulated UAT Walkthrough](docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md) *(live `main` deployment verification)*
+- [Pre-Merge AI-Assisted Simulated UAT Walkthrough](docs/qa/SIMULATED_UAT_REPORT.md) *(PR #5 baseline)*
 - [Human UAT Reviewer Pack](docs/qa/UAT_REVIEWER_PACK.md) *(human sign-offs pending)*
 - [E2E, Regression, UAT & Performance Report](docs/qa/E2E_AND_UAT_REPORT.md)
 - [Defect Log](docs/qa/DEFECT_LOG.md) & [Resolved Issues](APEXLINE_ISSUES.md)
