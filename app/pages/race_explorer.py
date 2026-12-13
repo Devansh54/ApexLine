@@ -6,7 +6,14 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from app.components.charts import build_tyre_strategy_chart
+from app.components.charts import build_tyre_strategy_chart, style_apexline_chart
+from app.components.theme import (
+    inject_apexline_theme,
+    render_race_banner,
+    render_race_podium_cards,
+    render_section_header,
+    render_weather_telemetry_banner,
+)
 from app.components.ui_helpers import (
     build_team_color_map,
     format_classification_table,
@@ -20,8 +27,9 @@ from src.analytics import contracts
 
 
 def main() -> None:
-    st.title("🏁 Race Explorer")
-    st.caption("Inspect full Grand Prix classification, pit stops, weather coverage, and horizontal tyre stints.")
+    inject_apexline_theme()
+    st.title("Race Explorer")
+    st.caption("Race-control classification, stationary pit stops, weather telemetry, and horizontal tyre stints.")
 
     try:
         races = run_analytics(contracts.get_race_selector)
@@ -42,7 +50,14 @@ def main() -> None:
     session_key = race_options[selected_race]
     race_info = races.loc[races["session_key"] == session_key].iloc[0]
 
-    st.subheader(race_info["meeting_name"])
+    render_race_banner(
+        round_number=int(race_info["round_number"]),
+        meeting_name=str(race_info["meeting_name"]),
+        country_name=str(race_info["country_name"]),
+        circuit_short_name=str(race_info["circuit_short_name"]),
+        circuit_type=race_info.get("circuit_type"),
+    )
+
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Round", int(race_info["round_number"]))
     c2.metric("Country", str(race_info["country_name"]))
@@ -58,7 +73,6 @@ def main() -> None:
         render_friendly_db_error("selected Grand Prix data")
         return
 
-    # Optional in-race team & driver filters
     all_teams = sorted(classification["team_name"].dropna().unique().tolist()) if not classification.empty else []
     all_drivers = sorted(classification["driver_name"].dropna().unique().tolist()) if not classification.empty else []
 
@@ -78,16 +92,16 @@ def main() -> None:
     filtered_pits = _apply_filters(pit_stops)
     filtered_stints = _apply_filters(tyre_stints)
 
-    st.divider()
     results_tab, pit_tab, tyre_tab, weather_tab = st.tabs(
         ["Race Classification", "Pit Stops", "Tyre Strategy", "Weather Summary"]
     )
 
     with results_tab:
-        st.subheader("Race Classification")
+        render_section_header("Race Classification", "Top 3 podium cards plus full classified, DNF, DNS, and DSQ grid")
         if filtered_classification.empty:
             st.info("No classification records match the current filters.")
         else:
+            render_race_podium_cards(filtered_classification)
             st.dataframe(format_classification_table(filtered_classification), width="stretch", hide_index=True)
 
             if {"driver_name", "points", "team_name"}.issubset(filtered_classification.columns):
@@ -100,14 +114,14 @@ def main() -> None:
                     y="points",
                     color="team_name",
                     color_discrete_map=build_team_color_map(pts_df),
-                    title="Grand Prix Points Scored by Driver",
                     labels={"driver_name": "Driver", "points": "Points", "team_name": "Team"},
                 )
+                style_apexline_chart(chart, title="Grand Prix Points Scored by Driver")
                 chart.update_xaxes(tickangle=-35)
                 st.plotly_chart(chart, width="stretch")
 
     with pit_tab:
-        st.subheader("Pit Stop Analysis")
+        render_section_header("Pit Stop Analysis", "Stationary box duration separated cleanly from total pit-lane transit")
         if filtered_pits.empty:
             st.info("No pit stop records match the current filters.")
         else:
@@ -127,25 +141,26 @@ def main() -> None:
             st.dataframe(format_pit_stops_table(filtered_pits), width="stretch", hide_index=True)
 
             if not valid_stationary.empty:
+                sorted_stops = valid_stationary.sort_values("stop_duration_seconds", ascending=True).copy()
                 chart = px.bar(
-                    valid_stationary.sort_values("stop_duration_seconds", ascending=True),
+                    sorted_stops,
                     x="driver_name",
                     y="stop_duration_seconds",
                     color="team_name",
-                    color_discrete_map=build_team_color_map(valid_stationary),
+                    color_discrete_map=build_team_color_map(sorted_stops),
                     hover_data=["lap_number", "lane_duration_seconds"],
-                    title="Measured Stationary Pit Stop Duration (seconds)",
                     labels={
                         "driver_name": "Driver",
                         "stop_duration_seconds": "Stationary Stop (seconds)",
                         "team_name": "Team",
                     },
                 )
+                style_apexline_chart(chart, title="Measured Stationary Pit Stop Duration (seconds)")
                 chart.update_xaxes(tickangle=-35)
                 st.plotly_chart(chart, width="stretch")
 
     with tyre_tab:
-        st.subheader("Tyre Strategy Timeline")
+        render_section_header("Tyre Strategy Timeline", "Compound strategy bars by race lap with invalid-bound protection")
         if filtered_stints.empty:
             st.info("No tyre stint records match the current filters.")
         else:
@@ -176,11 +191,16 @@ def main() -> None:
             st.dataframe(stint_table, width="stretch", hide_index=True)
 
     with weather_tab:
-        st.subheader("Race Weather Summary")
+        render_section_header("Race Weather Summary", "Session environmental telemetry captured from weather observations")
         if weather.empty:
             st.info("No weather summary observations are available for this race.")
         else:
             w = weather.iloc[0]
+            render_weather_telemetry_banner(
+                had_rain=bool(w["had_rain"]),
+                track_band=w["track_temperature_band"],
+                observation_count=int(w["observation_count"]),
+            )
             w1, w2, w3, w4 = st.columns(4)
             w1.metric("Avg Air Temp", format_decimal(w["avg_air_temp"], 1, " °C"))
             w2.metric("Avg Track Temp", format_decimal(w["avg_track_temp"], 1, " °C"))

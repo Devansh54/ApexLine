@@ -9,6 +9,63 @@ import plotly.graph_objects as go
 from app.components.ui_helpers import COMPOUND_COLORS, COMPOUND_ORDER, build_team_color_map
 
 
+def style_apexline_chart(
+    fig: go.Figure,
+    *,
+    title: str | None = None,
+    height: int | None = None,
+) -> go.Figure:
+    """Apply the unified ApexLine dark telemetry theme to any Plotly figure."""
+    layout_updates: dict[str, object] = {
+        "template": "plotly_dark",
+        "paper_bgcolor": "rgba(19, 26, 37, 0.72)",
+        "plot_bgcolor": "rgba(8, 10, 15, 0.65)",
+        "font": dict(
+            family="Segoe UI, Inter, system-ui, -apple-system, sans-serif",
+            color="#F5F7FA",
+            size=12,
+        ),
+        "title": dict(
+            text=title if title is not None else (fig.layout.title.text or ""),
+            font=dict(size=15, color="#F5F7FA"),
+            x=0.01,
+            xanchor="left",
+        ),
+        "hoverlabel": dict(
+            bgcolor="#1A2230",
+            bordercolor="rgba(255, 255, 255, 0.16)",
+            font=dict(color="#F5F7FA", size=12),
+        ),
+        "legend": dict(
+            bgcolor="rgba(13, 18, 27, 0.78)",
+            bordercolor="rgba(255, 255, 255, 0.08)",
+            borderwidth=1,
+            font=dict(color="#E2E8F0", size=11),
+        ),
+        "margin": dict(l=20, r=20, t=54, b=42),
+    }
+    if height is not None:
+        layout_updates["height"] = height
+    fig.update_layout(**layout_updates)
+    fig.update_xaxes(
+        showgrid=True,
+        gridcolor="rgba(255, 255, 255, 0.07)",
+        zerolinecolor="rgba(255, 255, 255, 0.12)",
+        linecolor="rgba(255, 255, 255, 0.12)",
+        tickfont=dict(color="#CBD5E1", size=11),
+        title_font=dict(color="#98A2B3", size=12),
+    )
+    fig.update_yaxes(
+        showgrid=True,
+        gridcolor="rgba(255, 255, 255, 0.07)",
+        zerolinecolor="rgba(255, 255, 255, 0.12)",
+        linecolor="rgba(255, 255, 255, 0.12)",
+        tickfont=dict(color="#CBD5E1", size=11),
+        title_font=dict(color="#98A2B3", size=12),
+    )
+    return fig
+
+
 def prepare_valid_stints_for_chart(stints_df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
     """Filter valid stint intervals for horizontal strategy rendering and return excluded count."""
     if stints_df.empty:
@@ -80,7 +137,9 @@ def build_tyre_strategy_chart(
                     color=color,
                     line=dict(color="#1F2937", width=1),
                 ),
-                text=subset["stint_laps"].astype(str) + "L",
+                text=subset["stint_laps"].map(
+                    lambda laps: f"{int(laps)}L" if pd.notna(laps) and int(laps) >= 3 else ""
+                ),
                 textposition="inside",
                 insidetextanchor="middle",
                 textfont=dict(color=text_color, size=11),
@@ -97,16 +156,31 @@ def build_tyre_strategy_chart(
             )
         )
 
-    chart_height = max(420, 28 * len(driver_order) + 110)
+    chart_height = max(440, 28 * len(driver_order) + 120)
     fig.update_layout(
-        title="Tyre Strategy by Driver (Laps & Compound)",
         barmode="stack",
-        height=chart_height,
         xaxis_title="Race Lap",
         yaxis_title="Driver",
         yaxis=dict(categoryorder="array", categoryarray=list(reversed(driver_order))),
-        legend_title_text="Tyre Compound",
-        margin=dict(l=20, r=20, t=50, b=40),
+        legend_title_text="Compound",
+    )
+    style_apexline_chart(
+        fig,
+        title="Tyre Strategy by Driver (Laps & Compound)",
+        height=chart_height,
+    )
+    fig.update_layout(
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="right",
+            x=1.0,
+            bgcolor="rgba(13, 18, 27, 0.78)",
+            bordercolor="rgba(255, 255, 255, 0.08)",
+            borderwidth=1,
+        ),
+        margin=dict(l=20, r=20, t=72, b=42),
     )
     return fig, excluded_count
 
@@ -138,5 +212,4 @@ def build_driver_position_chart(history_df: pd.DataFrame) -> go.Figure | None:
     )
     fig.update_yaxes(autorange="reversed", dtick=2, range=[20.5, 0.5])
     fig.update_xaxes(dtick=1)
-    fig.update_layout(margin=dict(l=20, r=20, t=50, b=40))
-    return fig
+    return style_apexline_chart(fig, title="Classified Finishing Position Across 2025 Rounds")

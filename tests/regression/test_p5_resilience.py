@@ -71,3 +71,30 @@ def test_page_hides_secrets_when_database_is_down(page, monkeypatch):
     assert not app.exception
     assert app.error
     assert SECRET not in _visible_text(app)
+
+
+def test_p5_database_outage_recovery_and_cache_refresh(monkeypatch):
+    """Verify page degrades safely on DB outage then recovers after connectivity returns."""
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        f"postgresql+psycopg://u:{SECRET}@127.0.0.1:1/none?connect_timeout=1",
+    )
+    down = _run("season_dashboard")
+    assert not down.exception
+    assert down.error
+    assert SECRET not in _visible_text(down)
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    recovered = _run("season_dashboard")
+    assert not recovered.exception
+    assert not recovered.error
+    metrics = {m.label: m.value for m in recovered.metric}
+    assert metrics["Grand Prix Races"] == "24"
+
+
+def test_def011_docker_compose_enforces_localhost_binding_and_disposable_override():
+    compose_text = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "127.0.0.1:${DB_PORT:-5433}:5432" in compose_text
+    assert "${DB_PASSWORD:?DB_PASSWORD must be set in .env}" in compose_text
+    assert "container_name: apexline-postgres" in compose_text
+    assert "name: apexline_pgdata" in compose_text
