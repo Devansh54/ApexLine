@@ -1,7 +1,7 @@
 # ApexLine: Deployment, Operations and Verification Guide (P5)
 
 **Deployment status:** **VERIFIED LIVE.** Public Render web service (`https://apexline-zjlr.onrender.com`, commit `d013027`) returns `HTTP 200` `ok` on `/_stcore/health`, connects to hosted **Neon PostgreSQL 18.7** (`Apexline`, `production` branch, AWS US East), and renders all 5 pages cleanly. Local Docker Compose (PostgreSQL 16) and Linux native PostgreSQL 16 setups are also verified. *(Note: an earlier check probed the misspelled `apexline-zj1r.onrender.com` URL and hit Render `404 no-server`; the live URL uses letters `zjlr`.)*
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-13
 
 ## 1. Verification status (read this first)
 | Class | Meaning |
@@ -126,14 +126,14 @@ Use `?sslmode=require` in the hosted `DATABASE_URL`.
 | Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` from repo root | Verified HTTP `200 ok` on `/_stcore/health` and clean `sys.path` import (`DEF-010` resolved) |
 | Not verified | Streamlit Community Cloud behaviour (memory, cold start), managed-database TLS, public URL, resource limits |
 
-### 6.5 Current Render + Neon verification status (2026-12-11)
+### 6.5 Current Render + Neon verification status (2026-12-13)
 `app/main.py` inserts the resolved repository root onto `sys.path` before importing `app.*` (`DEF-010`), and `.streamlit/config.toml` sets dark theme defaults cleanly.
 
-| Check | Status (2026-12-11) |
+| Check | Status (2026-12-13) |
 |---|---|
-| Neon PostgreSQL 18.7 initial dataset load (`Apexline`, `production`) | Previously loaded & reported by Devansh (`16/16` verifier PASS, read-only `apexline_app`); live web pages read all 24 GP races cleanly |
-| Direct Neon `apexline_app` SQL grant check from workspace | **UNVERIFIED DIRECTLY FROM WORKSPACE** (no Neon DSN in `.env`/local secrets; live Render runtime reports `Database connected: Apexline` and all 5 pages render) |
-| Render deployment of UI redesign commit `d013027` (`https://apexline-zjlr.onrender.com`) | **VERIFIED LIVE (`HTTP 200` `ok`)** on `/_stcore/health` and all 5 pages in headless Chrome (`assets/screenshots/final-release-qa/`) *(earlier check had probed misspelled `zj1r` URL)* |
+| Neon PostgreSQL 18.7 initial dataset load (`Apexline`, `production`) | Previously loaded & reported by Devansh (`16/16` verifier PASS); live Render web pages read all 24 GP races cleanly |
+| Direct Neon SQL privilege audit of `apexline_app` (`2026-12-13`) | **PASSED (Owner-confirmed).** On `2026-12-13`, the project owner completed a direct Neon SQL privilege audit of production role `apexline_app` on project `ApexLine`, branch `production`, database `Apexline` (`PostgreSQL 18.7`): `rolcanlogin` permitted; `rolsuper`, `rolcreatedb`, `rolcreaterole`, `rolbypassrls`, `neon_superuser`, and `pg_write_all_data` disabled/false; table/view `SELECT` permitted and `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE` denied (`has_table_privilege()`); `CONNECT` on `Apexline` and `USAGE` on `public` permitted with database `CREATE` and schema `CREATE` denied. *Evidence caveat:* the Neon SQL Editor session executing the inspection was authenticated as `neondb_owner`; the privilege functions explicitly evaluated `apexline_app`, and a separate authenticated SQL login as `apexline_app` was not established by this audit. |
+| Render deployment (`https://apexline-zjlr.onrender.com`) | **VERIFIED LIVE (`HTTP 200` `ok`)** on `/_stcore/health` and all 5 pages (`d013027`) in headless Chrome (`assets/screenshots/final-release-qa/` and `assets/screenshots/simulated-uat/`) *(earlier check had probed misspelled `zj1r` URL)* |
 
 ## 7. Rollback
 Redeploy the previous verified commit and restart the app. If data must be restored, reload from the last `pg_dump` or rerun `python -m src.database.pipeline` (repeatable).

@@ -106,7 +106,7 @@ python -m streamlit run app/main.py
 
 **Without Docker:** create a PostgreSQL 16 database named `apexline` (the integration tests require this name), set `DATABASE_URL` in `.env`, then run the same `pip install`, pipeline, verifier and Streamlit commands.
 
-Live deployment ([https://apexline-zjlr.onrender.com](https://apexline-zjlr.onrender.com), Render + Neon PostgreSQL using read-only runtime role `apexline_app`), environment variables, health checks and recovery steps are documented in the [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md).
+Live deployment ([https://apexline-zjlr.onrender.com](https://apexline-zjlr.onrender.com), Render + Neon PostgreSQL 18.7 `Apexline` using read-only runtime role `apexline_app`, privilege-audited `2026-12-13`), environment variables, health checks and recovery steps are documented in the [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md).
 
 ---
 
@@ -131,7 +131,8 @@ python -m pytest
 - [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md)
 - [Final Acceptance Report & Traceability Matrix](docs/qa/FINAL_ACCEPTANCE_REPORT.md)
 - [Docker Fresh-Clone Verification Procedure](docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md)
-- [Human UAT Reviewer Pack](docs/qa/UAT_REVIEWER_PACK.md)
+- [AI-Assisted Simulated UAT Walkthrough](docs/qa/SIMULATED_UAT_REPORT.md)
+- [Human UAT Reviewer Pack](docs/qa/UAT_REVIEWER_PACK.md) *(human sign-offs pending)*
 - [E2E, Regression, UAT & Performance Report](docs/qa/E2E_AND_UAT_REPORT.md)
 - [Defect Log](docs/qa/DEFECT_LOG.md) & [Resolved Issues](APEXLINE_ISSUES.md)
 
