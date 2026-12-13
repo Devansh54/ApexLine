@@ -1,7 +1,7 @@
-# ApexLine: P5 Handover Report for Devansh (Gate G5 review)
+# ApexLine: P5 Final Handover & Project Closure Report
 
-**QA owner:** Harsh  **Approver:** Devansh  **Date:** 2026-12-13 (post-merge PR #6 handover & Gate `G5` review pass)
-**P5 status:** `READY FOR FINAL REVIEW` (for Gate `G5` decision). Technical engineering PR #5 (`bda5c8c`) is merged into `main`; post-merge evidence is submitted on PR #6 for Devansh's review. This report does not approve G5 or declare a formal release.
+**QA owner:** Harsh  **Approver:** Devansh Sharma  **Date:** 2026-12-13 (final project closeout)  
+**P5 status:** **`COMPLETED`** | **Gate `G5`:** **`APPROVED`** (`2026-12-13`) | **Human UAT:** **`COMPLETE — 28/28 PASS`** | **Final Release:** **`APPROVED`**
 
 ## How to read the evidence
 | Class | Meaning |
@@ -9,11 +9,11 @@
 | **A. Native (Linux QA)** | Verified by Harsh's QA run on Linux with **native PostgreSQL 16** (not Docker) |
 | **B. Earlier Windows Run** | Initial 2026-12-08 Windows verification before PR #4 (`57/57` pytest) |
 | **C. Docker Fresh Clone (Windows)** | Verified 2026-12-10 on Windows 11 Docker Desktop: final clean-commit acceptance on **`efc7957`** (`apexline-postgres-final-qa`, port `5543`, **`77/77` pytest twice**) + clean `constraints.txt` venv *(after historical interim check on `2842690`, `68/68`)* |
-| **D. Pending: Humans** | Human UAT (`UAT-01` to `UAT-04`) sign-off |
+| **D. Human UAT (Devansh Sharma)** | Completed project-owner human UAT (`UAT-01`–`UAT-04`, `28/28 PASS`, `2026-12-13` attestation, zero issues reported; [`UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md)) |
 | **E. Hosted / External Check** | Render (`https://apexline-zjlr.onrender.com`, switched to `main` per project owner) verified post-merge (`HTTP 200 ok`, 5 pages, updated `"served from PostgreSQL"` footer confirming merged `9d0040e` → `bda5c8c` changes, `assets/screenshots/post-merge-uat/`); historical pre-merge `d013027` captures archived in `final-release-qa/` & `simulated-uat/`; Neon PG 18.7 (`Apexline`, `production`, `apexline_app`) least-privilege audit confirmed `2026-12-13` via `neondb_owner` SQL Editor session (see Section 5) |
 
 ## 1. GitHub commit and push details
-Harsh's P5 verification branch was pushed and merged into `main` via **PR #4**, followed by **`devansh-final-verification` ([PR #5](https://github.com/Devansh54/ApexLine/pull/5))**, which was **MERGED** into `main` on `2026-12-13T05:21:16Z` (`bda5c8c`), and post-merge evidence branch **`docs/post-merge-simulated-uat` ([PR #6](https://github.com/Devansh54/ApexLine/pull/6), OPEN for Devansh review)**.
+Harsh's P5 verification branch was pushed and merged into `main` via **PR #4**, followed by **`devansh-final-verification` ([PR #5](https://github.com/Devansh54/ApexLine/pull/5))**, which was **MERGED** into `main` on `2026-12-13T05:21:16Z` (`bda5c8c`), post-merge evidence branch **`docs/post-merge-simulated-uat` ([PR #6](https://github.com/Devansh54/ApexLine/pull/6))**, which was **MERGED** into `main` on `2026-12-13T05:49:44Z` (`fbaf631`), and final closeout documentation (**PR #7**).
 
 | Field | Value |
 |---|---|
@@ -24,7 +24,9 @@ Harsh's P5 verification branch was pushed and merged into `main` via **PR #4**, 
 | Unmerged PR #4 branch commit | `af25b2a` on `origin/p5-qa-verification-2` added `.streamlit/secrets.toml.example`; included safely on `devansh-final-verification` |
 | **PR #5 branch & status** | `devansh-final-verification` (`https://github.com/Devansh54/ApexLine/pull/5`, **MERGED** into `main` at `2026-12-13T05:21:16Z`) |
 | **PR #5 merge commit (`main`)** | `bda5c8c2e5524d38d27b0b82e0b288fab9dcd411` (`bda5c8c`, including `d013027`, `9d0040e`, and `39c4272`) |
-| **PR #6 branch & status (Post-Merge Docs)** | `docs/post-merge-simulated-uat` (`https://github.com/Devansh54/ApexLine/pull/6`, **OPEN** for Devansh review) |
+| **PR #6 branch & status (Post-Merge Docs)** | `docs/post-merge-simulated-uat` (`https://github.com/Devansh54/ApexLine/pull/6`, **MERGED** into `main` at `2026-12-13T05:49:44Z`) |
+| **PR #6 merge commit (`main`)** | `fbaf63107a2fcfdc5dd23f6ea70992afee70e889` (`fbaf631`) |
+| **Final Closeout Branch (PR #7)** | `docs/final-uat-g5-closeout` — records Human UAT `28/28 PASS`, Gate `G5` APPROVED, and `P5` COMPLETED (`0` code/SQL/test edits) |
 | **Final Tested Code Baseline (P5)** | `efc7957760b05c2ebc973f958761c42606818363` (`efc7957`) — `77/77` pytest twice & clean-commit Docker acceptance |
 | P5 Doc Reconciliation Commit | `f2b6db2cd56b0a8eef241c55e33351ba35977550` (`f2b6db2`, following `a14744c`) — doc-only reconciliation |
 | **UI Redesign Commit (Historical Milestone)** | `d013027a675dcc1113ba53635eb55347f71f8cb9` (`d013027`) — `78/78` pytest, `axe-core` audit, `18` screenshots in `assets/screenshots/redesign-qa/` |
@@ -36,7 +38,7 @@ Harsh's P5 verification branch was pushed and merged into `main` via **PR #4**, 
 | `docs/qa/E2E_AND_UAT_REPORT.md` | Sections 8–11: dataset checks, `77/77` test repeatability, Playwright Chrome & Linux screenshots, post-fix performance |
 | `docs/qa/SIMULATED_UAT_REPORT.md` | Pre-merge AI-assisted Playwright walkthrough (`UAT-01`–`UAT-04`, `28/28` steps, `assets/screenshots/simulated-uat/`); explicitly **not** independent human UAT |
 | `docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md` | Post-merge AI-assisted Playwright walkthrough on live Render `main` + desktop/tablet/mobile responsive checks (`28/28` steps, `19` PNGs in `assets/screenshots/post-merge-uat/`); explicitly **not** independent human UAT |
-| `docs/qa/UAT_REVIEWER_PACK.md` | The four human UAT scenarios with steps, expected values and sign-off forms; reviewer message template (**PENDING** human sign-off) |
+| `docs/qa/UAT_REVIEWER_PACK.md` | Completed project-owner human UAT record (`Devansh Sharma`, `2026-12-13`, **`28/28 PASS`**, zero issues reported) |
 | `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md` | Step-by-step Docker Compose procedure with expected results and evidence sheet |
 | `docs/qa/DEFECT_LOG.md`, `APEXLINE_ISSUES.md` | DEF-001 to DEF-012 (all resolved/mitigated) |
 | `docs/qa/RELEASE_CHECKLIST.md` | Updated checklist with class tags |
@@ -64,18 +66,28 @@ Final clean-commit Windows 11 Docker Compose acceptance runs against disposable 
 | Item | Status |
 |---|---|
 | Docker Compose fresh-clone verification | **Completed (Windows 11, C)** (`DOCKER_FRESH_CLONE_VERIFICATION.md`) |
-| Human UAT-01 to UAT-04 sign-off | **Pending: human reviewers (D)**. Pack is ready in `docs/qa/UAT_REVIEWER_PACK.md` |
+| Human UAT-01 to UAT-04 sign-off | **COMPLETE — 28/28 PASS (D)**. Attested by **Devansh Sharma** on `2026-12-13` with zero issues reported ([`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md); separate human screenshots & per-scenario timestamps not captured) |
 | Hosted deployment (`Render` + `Neon PG 18.7`) | **VERIFIED POST-MERGE ON `main` & NEON AUDIT CONFIRMED (2026-12-13)**. Project owner switched Render branch to `main`; `https://apexline-zjlr.onrender.com/_stcore/health` returns `HTTP 200 ok`, Playwright Chrome verified all 5 pages (`assets/screenshots/post-merge-uat/`), and the live footer displays `"served from PostgreSQL"` (confirming `9d0040e` → `bda5c8c` changes are live; authenticated Render dashboard UI/CLI unavailable to read exact commit SHA directly). Historical pre-merge `d013027` captures remain archived in `final-release-qa/` & `simulated-uat/`. On `2026-12-13`, the project owner completed a direct Neon SQL privilege audit of `apexline_app` (`Apexline`, `production`, PG `18.7`): role attributes/memberships, `has_table_privilege()` (`SELECT` only), and DB/schema privileges matched least-privilege policy (`neondb_owner` SQL Editor session; no separate login session as `apexline_app` established). |
 | Accessibility & assistive screen-reader audit | Responsive checks (`1440×900`, `768×1024`, `390×844`, `0` overflow) & `axe-core` WCAG 2.0/2.1 AA audit completed on `d013027` (`0` contrast/alt/label/heading violations in app code; `3` Streamlit `1.68.0` sidebar framework notices); dedicated screen-reader AT audit not performed |
 | Packages (`DEF-007`) | **Resolved**: `requirements.txt` declares direct `Pillow>=11.0,<14.0` and `constraints.txt` pins all `44` packages (`pip check` clean, Python 3.12 `pip-audit` `0` CVEs, `78/78` tests passed) |
 
 Open defects: **0** Blocker, **0** Critical, **0** High, **0** Medium, **0** Low. All defects (`DEF-001`–`DEF-012`) are resolved/mitigated and covered by automated regression tests (`78/78` passing on `d013027`; `77/77` twice on `efc7957`).
 
-## 6. Final release checklist
-See `docs/qa/RELEASE_CHECKLIST.md`, `docs/qa/SIMULATED_UAT_REPORT.md`, `docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`, and `docs/qa/FINAL_ACCEPTANCE_REPORT.md`. Local automated QA (`78/78`), `16/16` DB verifier (disposable PG16 `5543`), SQL (`26/26`), contract (`14/14`), security (`pip-audit` `0` CVEs, `bandit` `0` High), headless Chrome Playwright & `axe-core` checks, live Render verification (`https://apexline-zjlr.onrender.com` serving merged `main`), `2026-12-13` Neon `apexline_app` least-privilege audit (`neondb_owner` SQL Editor session), and pre-/post-merge AI-assisted simulated UAT (`28/28` steps) pass; formal Human UAT (`UAT-01`–`UAT-04`) and Gate `G5` approval remain pending Devansh/human sign-off.
+## 6. Final Closeout Summary
+All release verification, acceptance, and governance records are finalized and cross-linked:
+- **Human UAT (`28/28 PASS`):** [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md)
+- **E2E & UAT Ledger:** [`docs/qa/E2E_AND_UAT_REPORT.md`](E2E_AND_UAT_REPORT.md)
+- **Post-Merge Live Simulated UAT (`28/28` + `19` PNGs):** [`docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`](POST_MERGE_SIMULATED_UAT_REPORT.md)
+- **Final Acceptance Report (`AC-01`–`AC-30`):** [`docs/qa/FINAL_ACCEPTANCE_REPORT.md`](FINAL_ACCEPTANCE_REPORT.md)
+- **Release Checklist (`0` release-blocking items):** [`docs/qa/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md)
+- **Authoritative Phase Tracker (`P5` COMPLETED, `G5` APPROVED):** [`docs/team_execution/PROJECT_PHASE_TRACKER.md`](../team_execution/PROJECT_PHASE_TRACKER.md)
 
-## 7. Files in PR #4 & `devansh-final-verification` (PR #5)
+**Technical Non-Blocking Limitations Retained:** (1) Dedicated assistive screen-reader AT audit was not performed alongside automated `axe-core` WCAG AA / keyboard checks; (2) Neon `2026-12-13` privilege audit SQL Editor session authenticated as `neondb_owner` while evaluating `apexline_app` privileges explicitly (no separate interactive SQL login as `apexline_app` established); (3) Residual DNS-rebinding TOCTOU window in `load_driver_headshot_bytes()` documented in `FINAL_ACCEPTANCE_REPORT.md` Section 3.3; (4) Render dashboard UI/CLI unavailable from workspace to read deployed commit SHA directly (live `main` verified via `/_stcore/health` `200 ok` and updated `"served from PostgreSQL"` footer).
+
+## 7. Files in PR #4, PR #5, PR #6 & Final Closeout (PR #7)
 - **Merged in PR #4 (`92da3dc` / `abb2849`):** `tests/regression/test_p5_resilience.py`, `scripts/verify_2025_load.py`, `assets/screenshots/` (29 images), `docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md`, `docs/qa/UAT_REVIEWER_PACK.md`, `docs/qa/P5_FINAL_HANDOVER_REPORT.md`, and QA/deployment updates.
-- **Final Verification Branch (`devansh-final-verification`, PR #5):** `requirements.txt` (direct `Pillow>=11.0,<14.0`), `constraints.txt` (`44` pins, `DEF-007`), `.streamlit/secrets.toml.example`, `app/main.py` (`DEF-010`), `app/components/ui_helpers.py` (`DEF-006` hardened allowlist/redirect/DNS-check/size/dimension/cache guards with residual DNS TOCTOU documented + `DEF-008` table formatters), `app/pages/driver_profile.py` (`DEF-006`), `app/pages/pit_wall.py` (`DEF-008` formatters & stacked Q21–Q26 layout), `app/components/charts.py` (`DEF-009`), `assets/screenshots/final-qa/` (`9` Playwright Chrome captures), `tests/unit/test_dashboard_pages.py` (`17+` image security & UI tests), `tests/unit/test_transformation_and_validation.py` (`DEF-012`), `tests/integration/test_streamlit_p4.py`, `tests/regression/test_e2e_p5.py` (`DEF-005`), `tests/regression/test_p5_resilience.py` (`DEF-011` + recovery), `docs/qa/FINAL_ACCEPTANCE_REPORT.md`, and synchronized QA/tracker/README docs. SQL (`sql/`) and P0–P3 source modules (`src/`) were not modified.
+- **Merged in PR #5 (`devansh-final-verification` -> `bda5c8c`):** `requirements.txt` (`Pillow>=11.0,<14.0`), `constraints.txt` (`44` pins, `DEF-007`), `.streamlit/config.toml`, `.streamlit/secrets.toml.example`, `assets/apexline_mark.svg`, `app/components/theme.py`, `app/main.py` (`DEF-010`), `app/components/ui_helpers.py` (`DEF-006`, `DEF-008`, PostgreSQL footer), `app/pages/*`, `app/components/charts.py` (`DEF-009`), `assets/screenshots/{final-qa,redesign-qa,final-release-qa,simulated-uat}/`, `tests/*` (`78` total tests), `docs/qa/{FINAL_ACCEPTANCE_REPORT,SIMULATED_UAT_REPORT}.md`, and synchronized docs. SQL (`sql/`) and P0–P3 modules (`src/`) unchanged.
+- **Merged in PR #6 (`docs/post-merge-simulated-uat` -> `fbaf631`):** `docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`, `assets/screenshots/post-merge-uat/` (`19` PNGs), and reconciled release documentation.
+- **Final Closeout (PR #7):** Updated governance/QA docs to record Human UAT (`28/28 PASS`), Gate **`G5` APPROVED**, Phase **`P5` COMPLETED**, and final release **APPROVED** (`0` code/SQL/test/dependency changes).
 
-**PR #5 merged into `main` (`bda5c8c`); PR #6 (`docs/post-merge-simulated-uat`) submitted for Devansh's review; formal Human UAT and Gate `G5` approval remain strictly pending.**
+**APEXLINE — PROJECT COMPLETED. Phase P5 COMPLETED, Human UAT PASSED (28/28), Gate G5 APPROVED by Devansh Sharma (`2026-12-13`), Final Release APPROVED.**

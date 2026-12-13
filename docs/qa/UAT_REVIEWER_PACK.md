@@ -1,10 +1,14 @@
 # ApexLine: Human UAT Reviewer Pack (UAT-01 to UAT-04)
 
-**Status: AWAITING HUMAN REVIEWERS.** No human has run these scenarios yet. An AI-assistant walkthrough exists (E2E report section 8.5) but does **not** count as human UAT.
+**Status: COMPLETE — PROJECT-OWNER HUMAN UAT PASSED**  
+*(Project-owner acceptance completed on `2026-12-13` by Devansh Sharma. Supporting automated Playwright walkthroughs exist separately in [`docs/qa/SIMULATED_UAT_REPORT.md`](SIMULATED_UAT_REPORT.md) and [`docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`](POST_MERGE_SIMULATED_UAT_REPORT.md).)*
 
-**Prepared for:** Harsh (to coordinate), Devansh (final review)
-**Application:** ApexLine — 2025 F1 Pit Wall Control Room (5 Streamlit pages, `main` post-PR #5 merge `bda5c8c`)
-**Target URLs:** Public Render service `https://apexline-zjlr.onrender.com` *(verified live post-merge on `main` / `"THE 2025 GRID. DECODED."`)*, or local `http://localhost:8501`
+**Prepared by / Facilitator:** Harsh (P5 QA & Release Lead)  
+**Reviewer / Human UAT Tester:** Devansh Sharma (Project Owner)  
+**Attestation Date:** `2026-12-13` *(date of project-owner closeout attestation; per-scenario timestamps and exact browser/device metadata were not separately captured)*  
+**Application:** ApexLine — 2025 F1 Pit Wall Control Room (5 Streamlit pages, `main` post-PR #5 `bda5c8c` / PR #6 `fbaf631`)  
+**Target Application:** `https://apexline-zjlr.onrender.com`  
+**Scenarios Covered:** `UAT-01`, `UAT-02`, `UAT-03`, `UAT-04`
 **Time:** about 15 minutes per scenario
 
 ## 1. Who should review
@@ -77,32 +81,35 @@ Question: would you be comfortable quoting these tables, given the caveats shown
 
 Question: what was the first thing you did not understand?
 
-## 4. Recording table (one per reviewer)
-**Reviewer name:** ____________________  **Role / persona:** ____________________  **Date:** ____________
-**Scenarios covered:** ☐ UAT-01  ☐ UAT-02  ☐ UAT-03  ☐ UAT-04  **Browser / device:** ____________________
+## 4. Completed Project-Owner Human UAT Record (`2026-12-13`)
 
-| Scenario | Steps passed / total | Result (PASS / FAIL / PASS WITH NOTES) | What you saw that differed | Evidence (screenshot name, if any) |
-|---|---|---|---|---|
-| UAT-01 | ___ / 9 | | | |
-| UAT-02 | ___ / 6 | | | |
-| UAT-03 | ___ / 6 | | | |
-| UAT-04 | ___ / 7 | | | |
+**Reviewer:** Devansh Sharma  
+**Role:** Project Owner and Human UAT Tester  
+**Attestation date:** `2026-12-13` *(exact browser/device and per-scenario execution timestamps were not separately captured)*  
+**Application:** ApexLine — 2025 F1 Pit Wall Control Room  
+**Target application:** `https://apexline-zjlr.onrender.com`  
+**Scenarios covered:** `UAT-01`, `UAT-02`, `UAT-03`, `UAT-04`
 
-**Overall:** ☐ I accept the application for the scenarios I covered  ☐ I accept with the notes above  ☐ I do not accept (reasons below)
-**Comments and suggestions:**
+| Scenario | Passed | Result |
+|---|---:|---|
+| UAT-01: F1 enthusiast explores season and races | 9/9 | **PASS** |
+| UAT-02: Driver and team comparison | 6/6 | **PASS** |
+| UAT-03: Pit Wall and strategy analysis | 6/6 | **PASS** |
+| UAT-04: First-time user and error handling | 7/7 | **PASS** |
+| **Overall** | **28/28** | **PASS** |
 
-**Signature (typed name is fine):** ____________________
+### Owner Observations & Attestation
+- The project owner confirms all four walkthroughs were personally completed and worked satisfactorily.
+- No defects or acceptance-blocking issues were reported.
+- **Approval / Attestation:** Project owner **Devansh Sharma** accepts the application for all tested scenarios (`UAT-01`–`UAT-04`, `28/28 PASS`) and approves **Gate G5** and final project release on **`2026-12-13`**.
 
-## 5. After the session (Harsh)
-1. Copy each reviewer's results into `docs/qa/E2E_AND_UAT_REPORT.md` section 7.3 (reviewer, date, result, observations, evidence).
-2. Log every FAIL or confusing item in `docs/qa/DEFECT_LOG.md` with severity and steps to reproduce.
-3. Update `docs/qa/RELEASE_CHECKLIST.md` row 4 and the tracker only after real sign-offs are recorded. State clearly if any scenario has no human reviewer yet.
-4. Send the filled recording tables to Devansh.
+### Evidence & Distinction Note
+- **Owner-Attested Human UAT vs. Supporting Automated Evidence:** The `28/28 PASS` result above reflects Devansh Sharma's project-owner human UAT attestation (`2026-12-13`). Separate human-captured screenshots were not supplied.
+- **Supporting Automated Evidence Only:** Post-merge Playwright automated verification and `19` desktop/tablet/mobile/outage PNG captures are archived separately in [`docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`](POST_MERGE_SIMULATED_UAT_REPORT.md) and [`assets/screenshots/post-merge-uat/`](../../assets/screenshots/post-merge-uat/) *(AI-assisted automated captures, not human-captured evidence)*.
 
-## 6. Handover Messages
-**Internal handover (for Devansh & Harsh):**
-> ApexLine engineering, disposable PostgreSQL 16 verification (`78/78` pytest, `16/16` DB verifier, `0` CVEs on Python 3.12, `0` High Bandit findings), responsive/accessibility Playwright QA (`1440×900`, `768×1024`, `390×844`, `axe-core`), Neon `apexline_app` least-privilege audit (`2026-12-13`), PR #5 merge (`bda5c8c` on `main`), and post-merge live Render simulated UAT on `https://apexline-zjlr.onrender.com` (`HTTP 200 ok` on `/_stcore/health`, 5 pages rendering against hosted Neon `Apexline`) are complete (`docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`). Please coordinate formal human UAT (`UAT-01` through `UAT-04`) using the recording table in Section 4.
+## 5. Archived Closeout Procedure & Optional Future Reviewer Template
+1. Results recorded in [`docs/qa/E2E_AND_UAT_REPORT.md`](E2E_AND_UAT_REPORT.md) Sections 3, 7.3, and 14, [`docs/qa/RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md), [`docs/qa/FINAL_ACCEPTANCE_REPORT.md`](FINAL_ACCEPTANCE_REPORT.md), [`docs/qa/P5_FINAL_HANDOVER_REPORT.md`](P5_FINAL_HANDOVER_REPORT.md), and [`docs/team_execution/PROJECT_PHASE_TRACKER.md`](../team_execution/PROJECT_PHASE_TRACKER.md).
+2. `0` acceptance-blocking defects reported; [`docs/qa/DEFECT_LOG.md`](DEFECT_LOG.md) closed with `0` open defects.
 
-**Message to send to reviewers (copy and edit):**
-> Hi <name>, I need about 15 minutes of your time to test ApexLine, our 2025 Formula 1 Pit Wall Analytics app, as part of final release acceptance. I will share the link (`https://apexline-zjlr.onrender.com` or local session) and a short checklist with expected numbers. Please tell me honestly if anything is unclear, slow, or looks wrong, and return the short sign-off form in Section 4. Thank you!
-> When: <date and time>  Where: <link or room>
+> **Optional Future-Use Invitation Template (Archived — Not an Outstanding Action):**  
+> Hi `<name>`, I need about 15 minutes of your time to test ApexLine, our 2025 Formula 1 Pit Wall Analytics app (`https://apexline-zjlr.onrender.com`). Please follow the UAT-01 to UAT-04 steps in Section 3 and share any feedback. Thank you!

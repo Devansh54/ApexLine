@@ -13,7 +13,7 @@
 This report documents a **simulated user-acceptance walkthrough** executed across all four scenarios defined in [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md) (`UAT-01` through `UAT-04`).
 
 > **Explicit Integrity Statement:**  
-> This walkthrough is **AI-assisted automated browser testing (Playwright)**—it is **not** independent human user acceptance testing. No fictional human reviewers, personas, signatures, or human review dates have been created or claimed. Formal human UAT (`UAT-01`–`UAT-04` in [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md)) remains **PENDING** human sign-off, and Gate **`G5`** remains **PENDING** Devansh's final decision.
+> This walkthrough is **AI-assisted automated browser testing (Playwright)**—it is **not** independent human user acceptance testing. No fictional human reviewers, personas, signatures, or human review dates have been created or claimed. *(Historical pre-closeout note: as of this pre-merge pass, human UAT and Gate `G5` were still pending; project-owner human UAT `28/28 PASS` and Gate `G5` approval were subsequently completed by **Devansh Sharma** on `2026-12-13` in [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md) and [`PROJECT_PHASE_TRACKER.md`](../team_execution/PROJECT_PHASE_TRACKER.md).)*
 
 ---
 
@@ -99,4 +99,4 @@ This report documents a **simulated user-acceptance walkthrough** executed acros
 
 - **Not Independent Human UAT:** Every scenario step above was executed programmatically via Playwright under the supervision of an AI assistant. Subjectivity checks (first-time comprehension, visual comfort for non-authors, real-world usability pacing) still require human evaluation.
 - **Disposable Outage Environment:** Steps `UAT-04.5` and `UAT-04.6` intentionally ran against isolated local Docker PostgreSQL 16 (`apexline-postgres-final-qa`, port `5543`) rather than disrupting hosted Neon PostgreSQL 18.7 (`Apexline`) or the live Render deployment, consistent with regression evidence in [`tests/regression/test_p5_resilience.py`](../../tests/regression/test_p5_resilience.py), [`assets/screenshots/redesign-qa/11_desktop_db_error_state.png`](../../assets/screenshots/redesign-qa/11_desktop_db_error_state.png), and [`docs/qa/E2E_AND_UAT_REPORT.md`](E2E_AND_UAT_REPORT.md).
-- **Pending Human Sign-off & Gate `G5`:** Genuine human execution using [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md) remains **PENDING**, and Gate **`G5`** remains **PENDING** Devansh's formal approval.
+- **Subsequent Closeout Completion (`2026-12-13`):** While this pre-merge simulated walkthrough itself is automated evidence, project owner **Devansh Sharma** subsequently completed human UAT (`28/28 PASS`) in [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md) and formally approved **Gate `G5`** on `2026-12-13` (superseding the pre-closeout pending status).
