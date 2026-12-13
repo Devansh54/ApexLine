@@ -2,7 +2,7 @@
 
 **Testing Agent:** AI-assisted automated browser walkthrough (Playwright)  
 **Target Live URL (`main`):** `https://apexline-zjlr.onrender.com`  
-**Verified Production Commit Basis:** PR #5 merge commit `bda5c8c2e5524d38d27b0b82e0b288fab9dcd411` (`bda5c8c` on `main`, confirmed live via updated footer `"served from PostgreSQL"` omitting the obsolete hardcoded `"PostgreSQL 16"` string removed in `9d0040e`; note Render dashboard branch setting to `main` was confirmed by the project owner while dashboard UI/CLI access was not available from the workspace)  
+**Production Deployment Basis:** Configured Render branch `main` (confirmed by the project owner; authenticated Render dashboard UI/CLI was not accessible from this workspace to query the deployment SHA directly). Post-merge runtime matches merged PR #5 changes (`bda5c8c` / `9d0040e`), evidenced directly in the live DOM by the updated methodology footer displaying `"served from PostgreSQL"` without the earlier hardcoded `"PostgreSQL 16"`.  
 **Production Database:** Hosted Neon PostgreSQL 18.7 (`ApexLine`, branch `production`, database `Apexline`, runtime role `apexline_app`)  
 **Disposable Outage Target (`UAT-04` Steps 5–6):** Isolated local Docker PostgreSQL 16 (`apexline-postgres-final-qa`, `127.0.0.1:5543`, volume `apexline_pgdata_final_qa`) paired with local Streamlit (`127.0.0.1:8622`)  
 **Walkthrough Date:** `2026-12-13` (`05:30Z`–`05:37Z` UTC / `11:00`–`11:07` IST)  

@@ -3,8 +3,8 @@
 **Status: AWAITING HUMAN REVIEWERS.** No human has run these scenarios yet. An AI-assistant walkthrough exists (E2E report section 8.5) but does **not** count as human UAT.
 
 **Prepared for:** Harsh (to coordinate), Devansh (final review)
-**Application:** ApexLine — 2025 F1 Pit Wall Control Room (5 Streamlit pages, `d013027` redesigned UI)
-**Target URLs:** Public Render service `https://apexline-zjlr.onrender.com` *(verified live serving `d013027` / `"THE 2025 GRID. DECODED."`)*, or local `http://localhost:8501`
+**Application:** ApexLine — 2025 F1 Pit Wall Control Room (5 Streamlit pages, `main` post-PR #5 merge `bda5c8c`)
+**Target URLs:** Public Render service `https://apexline-zjlr.onrender.com` *(verified live post-merge on `main` / `"THE 2025 GRID. DECODED."`)*, or local `http://localhost:8501`
 **Time:** about 15 minutes per scenario
 
 ## 1. Who should review
@@ -101,7 +101,7 @@ Question: what was the first thing you did not understand?
 
 ## 6. Handover Messages
 **Internal handover (for Devansh & Harsh):**
-> ApexLine engineering, disposable PostgreSQL 16 verification (`78/78` pytest, `16/16` DB verifier, `0` CVEs on Python 3.12, `0` High Bandit findings), local responsive/accessibility Playwright QA (`1440×900`, `768×1024`, `390×844`, `axe-core`), and live Render verification on `https://apexline-zjlr.onrender.com` (`HTTP 200 ok` on `/_stcore/health`, 5 pages rendering `d013027` against hosted Neon `Apexline`) are complete on `devansh-final-verification`. Please coordinate human UAT (`UAT-01` through `UAT-04`) using the recording table in Section 4.
+> ApexLine engineering, disposable PostgreSQL 16 verification (`78/78` pytest, `16/16` DB verifier, `0` CVEs on Python 3.12, `0` High Bandit findings), responsive/accessibility Playwright QA (`1440×900`, `768×1024`, `390×844`, `axe-core`), Neon `apexline_app` least-privilege audit (`2026-12-13`), PR #5 merge (`bda5c8c` on `main`), and post-merge live Render simulated UAT on `https://apexline-zjlr.onrender.com` (`HTTP 200 ok` on `/_stcore/health`, 5 pages rendering against hosted Neon `Apexline`) are complete (`docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`). Please coordinate formal human UAT (`UAT-01` through `UAT-04`) using the recording table in Section 4.
 
 **Message to send to reviewers (copy and edit):**
 > Hi <name>, I need about 15 minutes of your time to test ApexLine, our 2025 Formula 1 Pit Wall Analytics app, as part of final release acceptance. I will share the link (`https://apexline-zjlr.onrender.com` or local session) and a short checklist with expected numbers. Please tell me honestly if anything is unclear, slow, or looks wrong, and return the short sign-off form in Section 4. Thank you!

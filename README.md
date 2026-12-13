@@ -39,7 +39,7 @@ Streamlit + Plotly Application
 
 ## Screenshots
 
-Captured from the redesigned **ApexLine — 2025 F1 Pit Wall Control Room** interface (`d013027`) with the complete 2025 dataset loaded (additional live Render verification captures are archived in `assets/screenshots/final-release-qa/`):
+Captured from the redesigned **ApexLine — 2025 F1 Pit Wall Control Room** interface (`d013027` desktop/tablet/mobile set) with the complete 2025 dataset loaded (archived pre-merge live captures are in `assets/screenshots/final-release-qa/` & `assets/screenshots/simulated-uat/`, and post-merge `main` live Render & responsive captures are in `assets/screenshots/post-merge-uat/`):
 
 | Season Dashboard | Race Explorer (Classification & Strategy) |
 | :---: | :---: |
