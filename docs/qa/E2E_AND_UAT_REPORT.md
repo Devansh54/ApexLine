@@ -38,16 +38,16 @@ Previously reported integration failures occurred when `tests/integration/` exec
 
 ## 3. UAT Scenarios & Verification Status
 
-> **UAT status: PARTIAL – HUMAN SIGN-OFF PENDING.** Results below are automated `AppTest` checks, not human UAT. See [`docs/qa/SIMULATED_UAT_REPORT.md`](SIMULATED_UAT_REPORT.md) (pre-merge PR #5) and [`docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`](POST_MERGE_SIMULATED_UAT_REPORT.md) (post-merge live `main` deployment verification) for Playwright browser walkthroughs (`28/28` steps across `UAT-01`–`UAT-04`).
+> **UAT status: COMPLETE — AI-ASSISTED SIMULATED UAT AND PROJECT-OWNER HUMAN UAT PASSED.** Automated `AppTest` and Playwright simulated UAT results ([`docs/qa/SIMULATED_UAT_REPORT.md`](SIMULATED_UAT_REPORT.md) pre-merge; [`docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`](POST_MERGE_SIMULATED_UAT_REPORT.md) post-merge live `main`, `28/28` steps) remain distinct from **project-owner human UAT**, which was completed by **Devansh Sharma** on `2026-12-13` (`28/28 PASS`, zero issues reported; see Section 7.3 & Section 14).
 
-> **Human UAT & Browser Notice:** Automated headless `AppTest`, live HTTP (`200 ok`), and Plotly figure inspections passed for all 4 scenarios below. Live Chrome DevTools visual inspection & screenshot capture could not execute because Chrome remote debugging (`DevToolsActivePort`) was not active on the host. **Formal human UAT sign-off by actual end users / Devansh remains pending.**
+> **Historical Note (`2026-12-08` AppTest Pass):** During the initial `2026-12-08` run below, `AppTest`, live HTTP (`200 ok`), and Plotly checks passed before live Chrome Playwright screenshots and project-owner human UAT (`2026-12-13`) were later completed.
 
 | Scenario | Persona | Flow Verified | Expected Result | Observed Result (Automated AppTest + Live DB) | Automated Status | Human UAT Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **UAT-01** | F1 Enthusiast | Season Dashboard → Race Explorer (Round 1 Australian GP) | `24` races, `4` winners, `821` pit records; Australia GP shows classification, `82` pit records (`34` stationary), weather (`Rain Observed`), and horizontal tyre strategy chart with 5 invalid stints warned. | Metrics matched (`24`, `4`, `821`, `1.800 s`); Australia invalid-stint warning shown; Plotly chart built `85` `INTERMEDIATE` horizontal bars with `#111827` dark text (`DEF-002`). | **PASS** | Pending human walkthrough |
-| **UAT-02** | Data Analyst | Driver Profile (`#30` Liam Lawson) & Team Comparison | Driver `#30` shows `Teams Raced For = 2` and mid-season transfer notice; Team Comparison separates `Top-10 Finishes` from `GP Points` across all `10` teams and supports empty/subset selection. | Driver `#30` rendered `Teams Raced For = 2` + `Red Bull Racing, Racing Bulls` info callout; Team Comparison rendered 10 teams, empty-selection prompt, and 2-team filter cleanly. | **PASS** | Pending human walkthrough |
-| **UAT-03** | Data Analyst | Pit Wall Leaderboards (Filters & Observational Context) | Filters for Race, Team, Driver, Compound work without mixing `stop_duration_seconds` and `lane_duration_seconds`; Strategy/Weather tab displays sample counts and non-causal caveats. | `McLaren` + `HARD` filter ran without errors; `Q21`, `Q25`, `Q26` tables rendered with sample counts and observational captions. | **PASS** | Pending human walkthrough |
-| **UAT-04** | General User | Navigation, Empty States & DB Error Handling | Invalid/empty filter returns clean info state; DB outage shows friendly error without exposing credentials/DSNs. | Empty filter returned info notice; simulated DB error rendered `st.error` referencing `apexline-postgres` with secret string redacted. | **PASS** | Pending human walkthrough |
+| **UAT-01** | F1 Enthusiast | Season Dashboard → Race Explorer (Round 1 Australian GP) | `24` races, `4` winners, `821` pit records; Australia GP shows classification, `82` pit records (`34` stationary), weather (`Rain Observed`), and horizontal tyre strategy chart with 5 invalid stints warned. | Metrics matched (`24`, `4`, `821`, `1.800 s`); Australia invalid-stint warning shown; Plotly chart built `85` `INTERMEDIATE` horizontal bars with `#111827` dark text (`DEF-002`). | **PASS** | **PASS — Project-owner human UAT completed (`9/9`, `2026-12-13`)** |
+| **UAT-02** | Data Analyst | Driver Profile (`#30` Liam Lawson) & Team Comparison | Driver `#30` shows `Teams Raced For = 2` and mid-season transfer notice; Team Comparison separates `Top-10 Finishes` from `GP Points` across all `10` teams and supports empty/subset selection. | Driver `#30` rendered `Teams Raced For = 2` + `Red Bull Racing, Racing Bulls` info callout; Team Comparison rendered 10 teams, empty-selection prompt, and 2-team filter cleanly. | **PASS** | **PASS — Project-owner human UAT completed (`6/6`, `2026-12-13`)** |
+| **UAT-03** | Data Analyst | Pit Wall Leaderboards (Filters & Observational Context) | Filters for Race, Team, Driver, Compound work without mixing `stop_duration_seconds` and `lane_duration_seconds`; Strategy/Weather tab displays sample counts and non-causal caveats. | `McLaren` + `HARD` filter ran without errors; `Q21`, `Q25`, `Q26` tables rendered with sample counts and observational captions. | **PASS** | **PASS — Project-owner human UAT completed (`6/6`, `2026-12-13`)** |
+| **UAT-04** | General User | Navigation, Empty States & DB Error Handling | Invalid/empty filter returns clean info state; DB outage shows friendly error without exposing credentials/DSNs. | Empty filter returned info notice; simulated DB error rendered `st.error` referencing `apexline-postgres` with secret string redacted. | **PASS** | **PASS — Project-owner human UAT completed (`7/7`, `2026-12-13`)** |
 
 ---
 
@@ -57,7 +57,7 @@ Previously reported integration failures occurred when `tests/integration/` exec
 - **Colour Independence:** Team charts include explicit `team_name` labels, axis titles, and legends rather than relying on `team_colour` alone.
 - **Units & Clarity:** Durations labeled in `seconds` (`s`), temperatures in `°C`, humidity in `%`, stint lengths in `laps`; stationary `stop_duration_seconds` separated from `lane_duration_seconds`; observational disclaimers included on Strategy & Weather views.
 - **Error & Empty States:** All 5 pages sanitize DB errors (`render_friendly_db_error`) and render explicit `st.info` / `st.warning` states for empty selections or filtered results.
-- **Limitation:** Full interactive browser keyboard/responsive viewport inspection remains pending until a live browser session (Chrome DevTools or human user) inspects the running app.
+- **Historical Limitation (`2026-12-08` Baseline):** Interactive browser keyboard and responsive viewport inspection was pending Chrome DevTools availability on `2026-12-08`; subsequently verified via headless Chrome Playwright, `axe-core` WCAG AA / keyboard `Tab` focus audits (`Sections 11–13`), and project-owner human UAT (`Section 14`, `2026-12-13`). *(Dedicated assistive screen-reader AT testing remains an explicit non-blocking limitation.)*
 
 ---
 
@@ -117,13 +117,17 @@ A real headless Chrome 158 (npm `@sparticuz/chromium` with `puppeteer-core`) ope
 
 Notes: browser console showed a blocked telemetry request (`data.streamlit.io`, sandbox network) and 404s on `_stcore/health` and `host-config` when a page was opened by direct URL; neither affected rendering. Full-page captures clip the sidebar edge in headless Chrome, so viewport captures were used. Starting with bare `streamlit run app/main.py` fails with `ModuleNotFoundError: No module named 'app'`; the documented `python -m streamlit run app/main.py` works.
 
-### 7.3 Human UAT sign-off (to be completed by people; steps and recording forms are in `UAT_REVIEWER_PACK.md`)
-| Scenario | Tester / reviewer | Date | Result | Observations | Evidence |
-|---|---|---|---|---|---|
-| UAT-01 | | | | | |
-| UAT-02 | | | | | |
-| UAT-03 | | | | | |
-| UAT-04 | | | | | |
+### 7.3 Project-Owner Human UAT Sign-off (Completed `2026-12-13`; see [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md))
+
+| Scenario | Tester | Attestation date | Result |
+|---|---|---|---|
+| UAT-01 | Devansh Sharma | 2026-12-13 | PASS — 9/9 |
+| UAT-02 | Devansh Sharma | 2026-12-13 | PASS — 6/6 |
+| UAT-03 | Devansh Sharma | 2026-12-13 | PASS — 6/6 |
+| UAT-04 | Devansh Sharma | 2026-12-13 | PASS — 7/7 |
+
+- **Overall Human UAT Result:** **`28 / 28 PASS`** — attested by project owner **Devansh Sharma** (`2026-12-13`, zero defects or acceptance-blocking issues reported; application accepted for all tested scenarios).
+- **Evidence Qualification:** The recorded date (`2026-12-13`) is the date of the project owner's closeout attestation, not an independently captured per-scenario execution timestamp; exact browser/device metadata and separate human-captured screenshots were not supplied. Supporting automated captures remain stored separately in [`docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`](POST_MERGE_SIMULATED_UAT_REPORT.md).
 
 ### 7.4 Performance
 Section 5 figures come from the Windows run and were **not reproduced**. Run count and method are not recorded there. Re-run (or state that they stand) on the demo machine with the data loaded.
@@ -197,7 +201,7 @@ These steps were performed by an AI assistant in the real browser. They do **not
 | UAT-03 | Analyst | Filters narrow KPIs correctly; stationary box time (1.800 s) and pit-lane transit (27.853 s) shown separately; Q21/Q25/Q26 tables show sample sizes (for example wet 6 races/266 records, dry 18/555) | PASS | |
 | UAT-04 | First-time user | All 5 pages reachable from the sidebar; units shown (s, L, °C, %); empty-database and database-down states are friendly and show no secrets (`qa-no-data/`) | PASS with observations | See DEF-006 to DEF-009 |
 
-**Human UAT sign-off remains PENDING** (table in 7.3).
+*(Historical status as of `2026-12-09`; superseded by project-owner human UAT completion and final release approval dated `2026-12-13` in Section 14.)*
 
 ### 8.6 Performance (reproduced)
 Method: `AppTest` in one Python process; for each page, 5 cycles of (clear `st.cache_data` and `st.cache_resource`, 1 cold render, then 5 warm renders) = 5 cold and 25 warm runs per page. Filter and refresh: 5 runs each. `EXPLAIN ANALYZE` on Q01–Q26 (5 runs each, median). Single CPU, so figures are indicative.
@@ -343,7 +347,7 @@ Method: Clean `-c constraints.txt` venv against `apexline-postgres` (`127.0.0.1:
 - **Race Explorer Cache Refresh (5 runs):** median `392.7 ms` (`324.0–420.3 ms`)
 - **All 26 SQL Queries (`Q01`–`Q26`, 5 runs each):** median `0.034 ms` (`Q02`) to `2.655 ms` (`Q21`), worst single run `2.799 ms`.
 - **All 14 UI Contracts (`src/analytics/contracts.py`):** executed directly against `apexline`, all `14/14` returned expected non-empty row/column schemas.
-- **Human UAT-01 to UAT-04 (`docs/qa/UAT_REVIEWER_PACK.md`):** remains **PENDING human reviewer execution and sign-off**.
+- **Historical Note (`2026-12-10`):** As of `2026-12-10`, human UAT (`UAT-01`–`UAT-04`) remained pending; superseded by project-owner closeout completion dated `2026-12-13` (Section 14).
 
 ---
 
@@ -378,4 +382,12 @@ Authorized final pass resolved the remaining open items (`DEF-006`, `DEF-008`, `
   - **Table & view privileges (`has_table_privilege()`):** `SELECT` permitted; `INSERT`, `UPDATE`, `DELETE`, and `TRUNCATE` denied.
   - **Database & schema privileges:** `CONNECT` on `Apexline` and `USAGE` on `public` permitted; database `CREATE` and schema `CREATE` denied.
   - **Evidence qualification:** The SQL Editor session executing the inspection was authenticated as `neondb_owner`; the privilege-checking functions explicitly evaluated `apexline_app`, and a separate authenticated SQL login as `apexline_app` was not established by this audit.
-- **AI-Assisted Simulated UAT (`docs/qa/SIMULATED_UAT_REPORT.md` & `docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`):** Executed `28/28` steps pre-merge against PR #5 (`assets/screenshots/simulated-uat/`, `15` PNGs) and re-verified `28/28` steps plus viewport checks (`1440×900` all 5 pages; `768×1024` Season Dashboard; `390×844` Season Dashboard, Driver Profile & Pit Wall) post-merge on live `main` (`https://apexline-zjlr.onrender.com`, `0 px` overflow, `0` console errors, updated `"served from PostgreSQL"` footer confirming merged `9d0040e` → `bda5c8c` changes, `assets/screenshots/post-merge-uat/`, `19` PNGs), with isolated disposable Docker PG16 (`apexline-postgres-final-qa`, port `5543`) database outage & recovery (`UAT-04.5`–`UAT-04.6`, cleanly torn down afterward). **Formal Human UAT sign-off (`docs/qa/UAT_REVIEWER_PACK.md`) and Gate `G5` remain explicitly PENDING.**
+- **AI-Assisted Simulated UAT (`docs/qa/SIMULATED_UAT_REPORT.md` & `docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md`):** Executed `28/28` steps pre-merge against PR #5 (`assets/screenshots/simulated-uat/`, `15` PNGs) and re-verified `28/28` steps plus viewport checks (`1440×900` all 5 pages; `768×1024` Season Dashboard; `390×844` Season Dashboard, Driver Profile & Pit Wall) post-merge on live `main` (`https://apexline-zjlr.onrender.com`, `0 px` overflow, `0` console errors, updated `"served from PostgreSQL"` footer confirming merged `9d0040e` → `bda5c8c` changes, `assets/screenshots/post-merge-uat/`, `19` PNGs), with isolated disposable Docker PG16 (`apexline-postgres-final-qa`, port `5543`) database outage & recovery (`UAT-04.5`–`UAT-04.6`, cleanly torn down afterward). *(Historical note: prior to the final closeout below, human UAT and Gate `G5` remained pending.)*
+
+---
+
+## 14. Final Project-Owner Human UAT & Gate G5 Closeout Addendum (`2026-12-13`)
+
+- **Project-Owner Human UAT Completed (`2026-12-13`):** Project owner **Devansh Sharma** personally completed human UAT across all four scenarios (`UAT-01` `9/9`, `UAT-02` `6/6`, `UAT-03` `6/6`, `UAT-04` `7/7` — **`28/28 PASS`**) on ApexLine with zero issues or acceptance-blocking findings reported (`2026-12-13` attestation date; separate per-scenario timestamps, browser/device string, and human screenshots were not captured).
+- **Gate G5 Approved & Phase P5 Completed:** Based on complete engineering verification, Neon least-privilege audit (`2026-12-13`), post-merge Render verification, AI-assisted simulated UAT (`28/28`), and project-owner human UAT (`28/28`), **Devansh Sharma formally approved Gate `G5` on `2026-12-13`**.
+- **Final Release Status:** Phase **`P5`** is **COMPLETED**, PR #5 (`bda5c8c`) and PR #6 (`fbaf631`) are merged into `main`, and final ApexLine release & project closure are **APPROVED** (recorded in [`docs/team_execution/PROJECT_PHASE_TRACKER.md`](../team_execution/PROJECT_PHASE_TRACKER.md) via PR #7).

@@ -16,7 +16,7 @@
 This report documents a **fresh post-merge simulated UAT and responsive visual pass** run directly against the live Render deployment after PR #5 (`bda5c8c`) merged into `main` and Render switched to `main`.
 
 > **Explicit Integrity Statement:**  
-> This walkthrough is **AI-assisted automated browser testing (Playwright)**—it is **not** independent human user acceptance testing. No fictional human reviewers, personas, signatures, or human review dates are recorded. Genuine human UAT ([`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md)) remains **PENDING**, and Gate **`G5`** remains **PENDING** Devansh's explicit decision.
+> This walkthrough is **AI-assisted automated browser testing (Playwright)**—it is **not** independent human user acceptance testing. No fictional human reviewers, personas, signatures, or human review dates are recorded. *(Historical post-merge note prior to final closeout: project-owner human UAT `28/28 PASS` and Gate `G5` approval were subsequently recorded by **Devansh Sharma** on `2026-12-13` in [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md) and [`PROJECT_PHASE_TRACKER.md`](../team_execution/PROJECT_PHASE_TRACKER.md).)*
 
 ---
 
@@ -102,6 +102,6 @@ This report documents a **fresh post-merge simulated UAT and responsive visual p
 
 - **New Defects Discovered Post-Merge:** None (`0` console errors, `0` page errors, `0` broken images, `0 px` horizontal overflow).
 - **Render Dashboard Verification Limitation:** Authenticated Render dashboard UI/CLI was not accessible from this workspace (`render` CLI absent; browser session unauthenticated). Live runtime behavior on `https://apexline-zjlr.onrender.com` was independently confirmed via `/_stcore/health` (`HTTP 200 ok`) and the updated post-`9d0040e` methodology footer (`served from PostgreSQL`) rendered by the merged `main` build.
-- **Formal Acceptance Status:**
-  - **Human UAT (`UAT-01`–`UAT-04`):** Remains **PENDING** genuine human reviewer execution via [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md).
-  - **Gate `G5` Approval:** Remains **PENDING** Devansh's explicit decision.
+- **Formal Acceptance Status (Final Closeout `2026-12-13`):**
+  - **Human UAT (`UAT-01`–`UAT-04`):** Completed by project owner **Devansh Sharma** (`28/28 PASS`, `2026-12-13` attestation, zero issues reported; see [`docs/qa/UAT_REVIEWER_PACK.md`](UAT_REVIEWER_PACK.md)).
+  - **Gate `G5` & Phase `P5`:** **Gate `G5` APPROVED** by Devansh Sharma and **Phase `P5` COMPLETED** (`2026-12-13`).

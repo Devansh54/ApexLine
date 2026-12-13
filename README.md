@@ -1,6 +1,6 @@
 # ApexLine — Formula 1 2025 Pit Wall Analytics Platform
 
-An end-to-end Formula 1 data analytics platform covering the complete **2025 Formula 1 season**. ApexLine ingests historical race data from the OpenF1 REST API, normalizes and validates it with Python and Pandas, stores it in PostgreSQL (PostgreSQL 16 via Docker locally; Neon PostgreSQL in production), exposes 26 verified SQL analytical queries and 5 views, and visualizes race insights through an interactive five-page **2025 F1 Pit Wall Control Room** Streamlit and Plotly application.
+An end-to-end Formula 1 data analytics platform covering the complete **2025 Formula 1 season**, **completed and deployed on `main`** (`P5` completed, Human UAT `28/28 PASS`, Gate `G5` approved `2026-12-13`). ApexLine ingests historical race data from the OpenF1 REST API, normalizes and validates it with Python and Pandas, stores it in PostgreSQL (PostgreSQL 16 via Docker locally; Neon PostgreSQL in production), exposes 26 verified SQL analytical queries and 5 views, and visualizes race insights through an interactive five-page **2025 F1 Pit Wall Control Room** Streamlit and Plotly application.
 
 **Live Hosted Application:** [https://apexline-zjlr.onrender.com](https://apexline-zjlr.onrender.com) (`/_stcore/health` -> `HTTP 200` `ok`)
 
@@ -133,7 +133,7 @@ python -m pytest
 - [Docker Fresh-Clone Verification Procedure](docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md)
 - [Post-Merge AI-Assisted Simulated UAT Walkthrough](docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md) *(live `main` deployment verification)*
 - [Pre-Merge AI-Assisted Simulated UAT Walkthrough](docs/qa/SIMULATED_UAT_REPORT.md) *(PR #5 baseline)*
-- [Human UAT Reviewer Pack](docs/qa/UAT_REVIEWER_PACK.md) *(human sign-offs pending)*
+- [Human UAT Reviewer Pack](docs/qa/UAT_REVIEWER_PACK.md) *(completed — project-owner attestation, 28/28 PASS)*
 - [E2E, Regression, UAT & Performance Report](docs/qa/E2E_AND_UAT_REPORT.md)
 - [Defect Log](docs/qa/DEFECT_LOG.md) & [Resolved Issues](APEXLINE_ISSUES.md)
 

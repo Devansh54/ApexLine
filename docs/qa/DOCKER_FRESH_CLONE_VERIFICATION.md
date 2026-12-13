@@ -201,7 +201,7 @@ Every "expect" line above is met, the commit hash and package versions are recor
 | 12 | Container restart, stop (`db-down`), recovery, `down` (no `-v`), `up -d --wait` persistence | **PASS** | After restart: `16/16 PASS`. Stopped PG: friendly error (`Unable to load Season Dashboard...`, zero secret leak). Started PG: recovered (`24` races). After `down` (no `-v`): `apexline_pgdata_final_qa` preserved -> `up -d --wait` -> `verify_2025_load.py` `16/16 PASS`. |
 | 13 | Verify `apexline_pgdata_final_qa`, `docker compose down -v`, inspect volumes & containers | **PASS** | `apexline_pgdata_final_qa` deleted; `apexline-postgres` (`5433`), `apexline_pgdata`, `courtiq_postgres`, `courtiq_postgres_data`, `pharmasense-db`, `deployment_pgdata` all untouched; clone folder removed. |
 
-**Executed by:** Final Clean-Commit Docker Acceptance Run (Windows 11 Docker Desktop)  **Date:** `2026-12-10`  **Devansh Gate G5 Sign-off:** *Pending Devansh review*
+**Executed by:** Final Clean-Commit Docker Acceptance Run (Windows 11 Docker Desktop)  **Date:** `2026-12-10`  **Devansh Gate G5 Sign-off:** *Historical `2026-12-10` run evidence; Gate `G5` subsequently APPROVED by Devansh Sharma on `2026-12-13`*
 
 ## 4. What has already been checked without Docker (for comparison only)
 | Check | Environment | Result |
