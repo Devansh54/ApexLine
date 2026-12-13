@@ -39,7 +39,7 @@ Streamlit + Plotly Application
 
 ## Screenshots
 
-Captured from the redesigned **ApexLine — 2025 F1 Pit Wall Control Room** interface (`d013027`) with the complete 2025 dataset loaded (additional live Render verification captures are archived in `assets/screenshots/final-release-qa/`):
+Captured from the redesigned **ApexLine — 2025 F1 Pit Wall Control Room** interface (`d013027` desktop/tablet/mobile set) with the complete 2025 dataset loaded (archived pre-merge live captures are in `assets/screenshots/final-release-qa/` & `assets/screenshots/simulated-uat/`, and post-merge `main` live Render & responsive captures are in `assets/screenshots/post-merge-uat/`):
 
 | Season Dashboard | Race Explorer (Classification & Strategy) |
 | :---: | :---: |
@@ -131,7 +131,8 @@ python -m pytest
 - [Deployment & Operations Guide](docs/DEPLOYMENT_GUIDE.md)
 - [Final Acceptance Report & Traceability Matrix](docs/qa/FINAL_ACCEPTANCE_REPORT.md)
 - [Docker Fresh-Clone Verification Procedure](docs/qa/DOCKER_FRESH_CLONE_VERIFICATION.md)
-- [AI-Assisted Simulated UAT Walkthrough](docs/qa/SIMULATED_UAT_REPORT.md)
+- [Post-Merge AI-Assisted Simulated UAT Walkthrough](docs/qa/POST_MERGE_SIMULATED_UAT_REPORT.md) *(live `main` deployment verification)*
+- [Pre-Merge AI-Assisted Simulated UAT Walkthrough](docs/qa/SIMULATED_UAT_REPORT.md) *(PR #5 baseline)*
 - [Human UAT Reviewer Pack](docs/qa/UAT_REVIEWER_PACK.md) *(human sign-offs pending)*
 - [E2E, Regression, UAT & Performance Report](docs/qa/E2E_AND_UAT_REPORT.md)
 - [Defect Log](docs/qa/DEFECT_LOG.md) & [Resolved Issues](APEXLINE_ISSUES.md)

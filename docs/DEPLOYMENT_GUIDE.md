@@ -1,6 +1,6 @@
 # ApexLine: Deployment, Operations and Verification Guide (P5)
 
-**Deployment status:** **VERIFIED LIVE.** Public Render web service (`https://apexline-zjlr.onrender.com`, commit `d013027`) returns `HTTP 200` `ok` on `/_stcore/health`, connects to hosted **Neon PostgreSQL 18.7** (`Apexline`, `production` branch, AWS US East), and renders all 5 pages cleanly. Local Docker Compose (PostgreSQL 16) and Linux native PostgreSQL 16 setups are also verified. *(Note: an earlier check probed the misspelled `apexline-zj1r.onrender.com` URL and hit Render `404 no-server`; the live URL uses letters `zjlr`.)*
+**Deployment status:** **VERIFIED LIVE ON `main`.** Public Render web service (`https://apexline-zjlr.onrender.com`, branch switched to `main` per project owner following PR #5 merge `bda5c8c`) returns `HTTP 200` `ok` on `/_stcore/health`, connects to hosted **Neon PostgreSQL 18.7** (`Apexline`, `production` branch, AWS US East), displays the updated `"served from PostgreSQL"` methodology footer, and renders all 5 pages cleanly. Local Docker Compose (PostgreSQL 16) and Linux native PostgreSQL 16 setups are also verified. *(Note: an earlier check probed the misspelled `apexline-zj1r.onrender.com` URL and hit Render `404 no-server`; the live URL uses letters `zjlr`.)*
 **Last updated:** 2026-12-13
 
 ## 1. Verification status (read this first)
@@ -99,7 +99,7 @@ Both `streamlit run app/main.py` and `python -m streamlit run app/main.py` work 
 | Setting | Value |
 |---|---|
 | Service name & URL | `ApexLine` (`https://apexline-zjlr.onrender.com`) |
-| Repository and branch | `Devansh54/ApexLine`, `devansh-final-verification` *(switch to `main` after PR #5 merges)* |
+| Repository and branch | `Devansh54/ApexLine`, `main` *(switched from `devansh-final-verification` after PR #5 merge `bda5c8c`)* |
 | Root directory & main file | Repo root; `app/main.py` |
 | Python | 3.12 (`PYTHON_VERSION=3.12.10` if configured) |
 | Build command | `python -m pip install -r requirements.txt -c constraints.txt` |
@@ -133,7 +133,7 @@ Use `?sslmode=require` in the hosted `DATABASE_URL`.
 |---|---|
 | Neon PostgreSQL 18.7 initial dataset load (`Apexline`, `production`) | Previously loaded & reported by Devansh (`16/16` verifier PASS); live Render web pages read all 24 GP races cleanly |
 | Direct Neon SQL privilege audit of `apexline_app` (`2026-12-13`) | **PASSED (Owner-confirmed).** On `2026-12-13`, the project owner completed a direct Neon SQL privilege audit of production role `apexline_app` on project `ApexLine`, branch `production`, database `Apexline` (`PostgreSQL 18.7`): `rolcanlogin` permitted; `rolsuper`, `rolcreatedb`, `rolcreaterole`, `rolbypassrls`, `neon_superuser`, and `pg_write_all_data` disabled/false; table/view `SELECT` permitted and `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE` denied (`has_table_privilege()`); `CONNECT` on `Apexline` and `USAGE` on `public` permitted with database `CREATE` and schema `CREATE` denied. *Evidence caveat:* the Neon SQL Editor session executing the inspection was authenticated as `neondb_owner`; the privilege functions explicitly evaluated `apexline_app`, and a separate authenticated SQL login as `apexline_app` was not established by this audit. |
-| Render deployment (`https://apexline-zjlr.onrender.com`) | **VERIFIED LIVE (`HTTP 200` `ok`)** on `/_stcore/health` and all 5 pages (`d013027`) in headless Chrome (`assets/screenshots/final-release-qa/` and `assets/screenshots/simulated-uat/`) *(earlier check had probed misspelled `zj1r` URL)* |
+| Render deployment (`https://apexline-zjlr.onrender.com`) | **VERIFIED POST-MERGE ON `main` (`HTTP 200` `ok`)** on `/_stcore/health` and all 5 pages in headless Chrome, with updated `"served from PostgreSQL"` footer confirming merged `9d0040e` → `bda5c8c` changes (`assets/screenshots/post-merge-uat/`; authenticated Render dashboard UI/CLI unavailable to inspect exact SHA directly; historical pre-merge `d013027` captures in `final-release-qa/` & `simulated-uat/`) *(earlier check had probed misspelled `zj1r` URL)* |
 
 ## 7. Rollback
 Redeploy the previous verified commit and restart the app. If data must be restored, reload from the last `pg_dump` or rerun `python -m src.database.pipeline` (repeatable).

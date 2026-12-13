@@ -18,9 +18,7 @@ Fill the right-hand column as you go (see section 3).
 
 ### Step 1: record the environment, clone `devansh-final-verification`, and check out the tested commit
 
-> **Why `--branch devansh-final-verification` and `efc7957`?** Until **PR #5** merges into `main`, cloning the default `main` branch (`abb2849`) retrieves pre-PR #5 code. Clone `devansh-final-verification` and check out **`efc7957760b05c2ebc973f958761c42606818363`** (`efc7957`), which is the exact application-code, dependency, and test commit verified in clean Docker acceptance. Subsequent commits on `devansh-final-verification` (`a14744c` and final documentation-reconciliation commits) modify QA/documentation markdown files only (`0` changes to `app/`, `src/`, `sql/`, `tests/`, `requirements.txt`, or `constraints.txt`).
->
-> **After PR #5 merges into `main`:** omit `--branch devansh-final-verification` and `git checkout efc7957...`; run `git clone https://github.com/Devansh54/ApexLine.git ApexLine-fresh` directly on `main` and record `git rev-parse HEAD` before continuing at Step 2.
+> **Current Status (Post-PR #5 Merge `bda5c8c`):** **PR #5 has merged into `main`.** Omit `--branch devansh-final-verification` and `git checkout efc7957...`; run `git clone https://github.com/Devansh54/ApexLine.git ApexLine-fresh` directly on `main` and record `git rev-parse HEAD` before continuing at Step 2. *(The `devansh-final-verification` + `efc7957` commands below remain archived to document the exact `2026-12-10` pre-merge clean-commit acceptance run.)*
 
 ```powershell
 docker --version; docker compose version; python --version; git --version
